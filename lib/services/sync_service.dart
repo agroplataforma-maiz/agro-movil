@@ -45,7 +45,7 @@ Future<void> sincronizarUsuarios() async {
           );
 
           print(
-            'Usuario ya existía en el servidor, '
+            'Usuario ya existia en el servidor, '
             'marcado como sincronizado: ${usuario.username}',
           );
         } else {

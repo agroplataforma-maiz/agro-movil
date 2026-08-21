@@ -1,175 +1,224 @@
+import 'package:agromaiz/models/usuario_model.dart';
 import 'package:agromaiz/screens/login_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:agromaiz/screens/home_screen.dart';
 
-enum ModoAcceso {
-  online,
-  offlineConToken,
-  offlineSinToken,
-}
+enum ModoAcceso { online, offlineSinToken }
 
 class DashboardScreen extends StatefulWidget {
   final ModoAcceso modoAcceso;
+  final Usuario usuario;
+  final String rol;
 
-  const DashboardScreen({
+  DashboardScreen({
     super.key,
     required this.modoAcceso,
+    required this.rol,
+    required this.usuario,
   });
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
 
+class _MenuItem {
+  final String titulo;
+  final IconData icono;
+
+  const _MenuItem({required this.titulo, required this.icono});
+}
+
 class _DashboardScreenState extends State<DashboardScreen> {
-  void cerrarSesion() {
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(
-        builder: (context) => const LoginScreen(),
-      ),
-    );
-  }
+  int indiceSeleccionado = 0;
+
+  final List<_MenuItem> menuPrincipal = const [
+    _MenuItem(titulo: 'Dashboard', icono: Icons.home),
+    _MenuItem(titulo: 'Productores', icono: Icons.agriculture),
+    _MenuItem(titulo: 'Comunidades', icono: Icons.location_city),
+    _MenuItem(titulo: 'Sociocultural', icono: Icons.people),
+    _MenuItem(titulo: 'Fenotipico', icono: Icons.biotech),
+    _MenuItem(titulo: 'Catalogos', icono: Icons.list),
+    _MenuItem(titulo: 'Usuarios', icono: Icons.person),
+    _MenuItem(titulo: 'Mi perfil', icono: Icons.account_circle),
+    _MenuItem(titulo: 'Para comunidades', icono: Icons.description),
+    _MenuItem(titulo: 'Info tecnica', icono: Icons.info),
+    _MenuItem(titulo: 'Inicio', icono: Icons.dashboard),
+  ];
 
   String get tituloModo {
     switch (widget.modoAcceso) {
       case ModoAcceso.online:
         return 'Modo online';
 
-      case ModoAcceso.offlineConToken:
-        return 'Modo offline';
-
       case ModoAcceso.offlineSinToken:
-        return 'Modo captura offline';
+        return 'Modo offline';
     }
   }
 
   String get descripcionModo {
     switch (widget.modoAcceso) {
       case ModoAcceso.online:
-        return 'Conectado al servidor. Tienes acceso completo a la aplicación.';
-
-      case ModoAcceso.offlineConToken:
-        return 'Sin conexión al servidor. Tienes acceso limitado usando tu sesión local.';
+        return 'Conectado al servidor';
 
       case ModoAcceso.offlineSinToken:
-        return 'Sin conexión y sin sesión. Puedes capturar información para sincronizarla después.';
+        return 'Sin conexion al servidor';
     }
   }
 
-  IconData get iconoModo {
-    switch (widget.modoAcceso) {
-      case ModoAcceso.online:
-        return Icons.cloud_done_outlined;
+  void cerrarSesion() {
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(builder: (context) => const LoginScreen()),
+    );
+  }
 
-      case ModoAcceso.offlineConToken:
-        return Icons.cloud_off_outlined;
+  void seleccionarItem(int index) {
+    setState(() {
+      indiceSeleccionado = index;
+    });
 
-      case ModoAcceso.offlineSinToken:
-        return Icons.wifi_off_outlined;
+    if (MediaQuery.of(context).size.width < 900) {
+      Navigator.of(context).pop();
     }
   }
 
-  Color get colorModo {
-    switch (widget.modoAcceso) {
-      case ModoAcceso.online:
-        return Colors.green;
-
-      case ModoAcceso.offlineConToken:
-        return Colors.orange;
-
-      case ModoAcceso.offlineSinToken:
-        return Colors.blueGrey;
-    }
+  Widget construirItemMenu(_MenuItem item, int index) {
+    return ListTile(
+      leading: Icon(item.icono),
+      title: Text(item.titulo),
+      selected: indiceSeleccionado == index,
+      onTap: () => seleccionarItem(index),
+    );
   }
+
+  Widget construirSidebar() {
+    return SafeArea(
+      child: Column(
+        children: [
+          // Título principal
+          const Padding(
+            padding: EdgeInsets.all(20),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'Agromaiz',
+                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ),
+
+          const Divider(),
+
+          // Rol del usuario
+          ListTile(
+            leading: const Icon(Icons.account_circle),
+            title: const Text('Rol'),
+            subtitle: Text(widget.rol),
+          ),
+
+          const Divider(),
+
+          Expanded(
+            child: ListView.builder(
+              itemCount: menuPrincipal.length,
+              itemBuilder: (context, index) {
+                return construirItemMenu(menuPrincipal[index], index);
+              },
+            ),
+          ),
+
+          const Divider(),
+
+          ListTile(
+            leading: const Icon(Icons.logout),
+            title: const Text('Cerrar sesion'),
+            onTap: cerrarSesion,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget construirContenido() {
+  final String titulo =
+      menuPrincipal[indiceSeleccionado].titulo;
+
+  Widget contenido;
+
+  if (titulo == 'Inicio') {
+    contenido = HomeScreen(
+      usuario: widget.usuario,
+    );
+  } else {
+    contenido = Center(
+      child: Text(
+        'Contenido de $titulo',
+        style: const TextStyle(
+          fontSize: 28,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+    );
+  }
+
+  return SafeArea(
+    child: Column(
+      children: [
+        // Encabezado
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(20),
+          child: Row(
+            children: [
+              if (MediaQuery.of(context).size.width < 900)
+                Builder(
+                  builder: (context) {
+                    return IconButton(
+                      onPressed: () {
+                        Scaffold.of(context).openDrawer();
+                      },
+                      icon: const Icon(Icons.menu),
+                    );
+                  },
+                ),
+
+              Text(
+                titulo,
+                style: const TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+
+              const Spacer(),
+
+              Text(
+                tituloModo,
+                style: const TextStyle(
+                  fontSize: 14,
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        const Divider(height: 1),
+
+        // Contenido
+        Expanded(
+          child: contenido,
+        ),
+      ],
+    ),
+  );
+}
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Dashboard'),
-        actions: [
-          IconButton(
-            onPressed: cerrarSesion,
-            icon: const Icon(Icons.logout),
-            tooltip: 'Salir',
-          ),
-        ],
-      ),
-      body: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Row(
-                  children: [
-                    Icon(
-                      iconoModo,
-                      size: 42,
-                      color: colorModo,
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment:
-                            CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            tituloModo,
-                            style: const TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            descripcionModo,
-                            style: const TextStyle(
-                              fontSize: 14,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+      drawer: Drawer(child: construirSidebar()),
 
-            const SizedBox(height: 30),
-
-            ElevatedButton(
-              onPressed: () {
-                // Más adelante:
-                // capturar información
-              },
-              child: const Text(
-                'Capturar información',
-              ),
-            ),
-
-            const SizedBox(height: 12),
-
-            ElevatedButton(
-              onPressed: () {
-                // Más adelante:
-                // tomar fotografías
-              },
-              child: const Text(
-                'Tomar fotografía',
-              ),
-            ),
-
-            const Spacer(),
-
-            OutlinedButton(
-              onPressed: cerrarSesion,
-              child: const Text('Cerrar sesión'),
-            ),
-          ],
-        ),
-      ),
+      body: construirContenido(),
     );
   }
 }

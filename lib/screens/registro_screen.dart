@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../services/usuarios_service.dart';
-import '../services/sync_service.dart';
 
 class RegistroScreen extends StatefulWidget {
   const RegistroScreen({super.key});
@@ -20,7 +19,6 @@ class _RegistroScreenState extends State<RegistroScreen> {
   final confirmController = TextEditingController();
 
   final UsuarioService _usuarioService = UsuarioService();
-  final SyncService _syncService = SyncService.instance;
 
   bool mostrarContrasena = false;
   bool mostrarConfirmacion = false;
@@ -62,7 +60,7 @@ class _RegistroScreenState extends State<RegistroScreen> {
 
   String? validarEmail(String? value) {
     if (value == null || value.trim().isEmpty) {
-      return 'Ingresa un correo electrónico';
+      return 'Ingresa un correo electronico';
     }
 
     final emailRegex = RegExp(
@@ -70,7 +68,7 @@ class _RegistroScreenState extends State<RegistroScreen> {
     );
 
     if (!emailRegex.hasMatch(value.trim())) {
-      return 'Ingresa un correo electrónico válido';
+      return 'Ingresa un correo electronico valido';
     }
 
     return null;
@@ -100,72 +98,61 @@ class _RegistroScreenState extends State<RegistroScreen> {
     return null;
   }
 
-  Future<void> crearUsuario() async {
-    FocusScope.of(context).unfocus();
+Future<void> crearUsuario() async {
+  FocusScope.of(context).unfocus();
 
-    if (!_formKey.currentState!.validate()) {
-      return;
-    }
+  if (!_formKey.currentState!.validate()) {
+    return;
+  }
+
+  setState(() {
+    cargando = true;
+  });
+
+  try {
+    await _usuarioService.registrarUsuario(
+      username: usuarioController.text.trim(),
+      email: emailController.text.trim(),
+      password: contraController.text,
+      nombreCompleto: nombreController.text.trim(),
+      rol: 'visualizador',
+    );
+
+    if (!mounted) return;
 
     setState(() {
-      cargando = true;
+      cargando = false;
     });
 
-    try {
-      await _usuarioService.registrarUsuario(
-        username: usuarioController.text.trim(),
-        email: emailController.text.trim(),
-        password: contraController.text,
-        nombreCompleto: nombreController.text.trim(),
-        rol: 'visualizador',
-      );
-
-      bool sincronizado = false;
-
-      try {
-        await _syncService.sincronizarUsuarios();
-        sincronizado = true;
-      } catch (_) {
-        sincronizado = false;
-      }
-
-      if (!mounted) return;
-
-      setState(() {
-        cargando = false;
-      });
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            sincronizado
-                ? 'Usuario registrado y sincronizado correctamente.'
-                : 'Usuario guardado localmente. Se sincronizará cuando haya conexión.',
-          ),
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Usuario registrado correctamente.',
         ),
-      );
+      ),
+    );
 
-      Navigator.pop(context);
-    } catch (e) {
-      if (!mounted) return;
+    Navigator.pop(context);
+  } catch (e) {
+    if (!mounted) return;
 
-      setState(() {
-        cargando = false;
-      });
+    setState(() {
+      cargando = false;
+    });
 
-      String mensaje = e.toString();
+    String mensaje = e.toString();
 
-      if (mensaje.startsWith('Exception: ')) {
-        mensaje = mensaje.substring(11);
-      }
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(mensaje),
-        ),
-      );
+    if (mensaje.startsWith('Exception: ')) {
+      mensaje = mensaje.substring(11);
     }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(mensaje),
+      ),
+    );
   }
+}
 
   @override
   Widget build(BuildContext context) {
@@ -292,7 +279,7 @@ class _RegistroScreenState extends State<RegistroScreen> {
                                         TextInputType.emailAddress,
                                     textInputAction: TextInputAction.next,
                                     decoration: _decoracion(
-                                      label: 'Correo electrónico *',
+                                      label: 'Correo electronico *',
                                       hint: 'Ej. correo@ejemplo.com',
                                       icon: Icons.email,
                                       verdeCultivo: verdeCultivo,
@@ -307,7 +294,7 @@ class _RegistroScreenState extends State<RegistroScreen> {
                                     textInputAction: TextInputAction.next,
                                     decoration: _decoracion(
                                       label: 'Contraseña *',
-                                      hint: 'Mínimo 8 caracteres',
+                                      hint: 'Minimo 8 caracteres',
                                       icon: Icons.lock,
                                       verdeCultivo: verdeCultivo,
                                       borde: borde,

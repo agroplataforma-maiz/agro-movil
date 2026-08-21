@@ -93,7 +93,7 @@ class _CamaraScreenState extends State<CamaraScreen> {
                   onPressed: abrirCamara,
                   icon: const Icon(Icons.camera_alt),
                   label: const Text(
-                    'Tomar fotografía',
+                    'Tomar fotografia',
                   ),
                 ),
               ),

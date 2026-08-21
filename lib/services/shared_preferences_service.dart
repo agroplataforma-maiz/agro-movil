@@ -79,7 +79,7 @@ class SharedPreferencesService {
 
       return fechaExpiracion;
     } catch (e) {
-      print('Error leyendo expiración del token: $e');
+      print('Error leyendo expiracion del token: $e');
 
       return null;
     }

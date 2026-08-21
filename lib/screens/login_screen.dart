@@ -1,11 +1,10 @@
-import 'package:agromaiz/models/usuario_model.dart';
 import 'package:flutter/material.dart';
 import 'package:agromaiz/screens/registro_screen.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../screens/dashboard_screen.dart';
 import '../repo/usuario_repo.dart';
 import '../services/api_service.dart';
-import '../services/shared_preferences_service.dart';
+import 'package:agromaiz/models/usuario_model.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -18,8 +17,6 @@ class _LoginScreenState extends State<LoginScreen> {
   final TextEditingController passwordController = TextEditingController();
   final ApiService _apiService = ApiService();
   final UsuarioRepo _usuarioRepo = UsuarioRepo();
-  final SharedPreferencesService _sharedPreferences =
-      SharedPreferencesService();
 
   bool cargando = false;
   bool mostrarPassword = false;
@@ -30,213 +27,132 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
+  Future<bool> verificarConexion() async {
+    try {
+      await _apiService.probarConexion();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> validarUsuarioLocal(String username, String password) async {
+    final usuario = await _usuarioRepo.obtenerPorCredenciales(
+      username,
+      password,
+    );
+
+    return usuario != null;
+  }
+
   Future<void> iniciarSesion() async {
     FocusScope.of(context).unfocus();
-
-    final username = usuarioController.text.trim();
-    final password = passwordController.text;
-
-    if (username.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Ingresa tu nombre de usuario.')),
-      );
-      return;
-    }
-
-    if (password.isEmpty) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Ingresa tu contraseña.')));
-      return;
-    }
 
     setState(() {
       cargando = true;
     });
 
+    final username = usuarioController.text.trim();
+    final password = passwordController.text;
+
     try {
-      String? token = await _sharedPreferences.obtenerToken();
+      final conectado = await verificarConexion();
 
-      bool tieneToken = token != null && token.isNotEmpty;
-
-      if (tieneToken) {
-        final expiracion = await _sharedPreferences.obtenerExpiracionToken();
-
-        print('==============================');
-        print('TOKEN');
-        print('Existe: $tieneToken');
-        print('Expira: $expiracion');
-
-        if (expiracion != null) {
-          final ahora = DateTime.now();
-
-          print('Hora actual: $ahora');
-
-          if (ahora.isBefore(expiracion)) {
-            print('TOKEN: VIGENTE');
-          } else {
-            print('TOKEN: EXPIRADO');
-
-            // Eliminar token expirado
-            await _sharedPreferences.eliminarToken();
-
-            token = null;
-            tieneToken = false;
-          }
-        }
-
-        print('==============================');
-      }
-
-      try {
+      if (conectado) {
         final datos = await _apiService.iniciarSesionServidor(
           username: username,
           password: password,
         );
 
-        final usuarioServidor = datos['usuario'] as Map<String, dynamic>?;
-
-        if (usuarioServidor == null) {
-          throw Exception('El servidor no devolvio los datos del usuario.');
-        }
+        final usuarioServidor = datos['usuario'] as Map<String, dynamic>;
 
         final usuario = Usuario(
           syncId: usuarioServidor['id'].toString(),
-
           username: usuarioServidor['username'].toString(),
-
           email: usuarioServidor['email'].toString(),
-
-          password: usuarioServidor['password'].toString(),
-
+          password: '',
           nombreCompleto: usuarioServidor['nombre_completo'].toString(),
-
           rol: usuarioServidor['rol'].toString(),
-
           updatedAt: DateTime.now().toIso8601String(),
-
           sincronizado: true,
         );
 
-        final existe = await _usuarioRepo.existeUsername(usuario.username);
-
-        if (!existe) {
-          await _usuarioRepo.insertarUsuario(usuario);
-        }
-
+        final rol = usuarioServidor['rol'].toString();
+        
         if (!mounted) return;
-
-        setState(() {
-          cargando = false;
-        });
 
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
-            builder: (_) =>
-                const DashboardScreen(modoAcceso: ModoAcceso.online),
+            builder: (_) => DashboardScreen(
+              modoAcceso: ModoAcceso.online,
+              rol: rol,
+              usuario: usuario,
+            ),
           ),
         );
+      } else {
+        final usuarioValido = await validarUsuarioLocal(username, password);
 
-        return;
-      } catch (e) {
-        print('No se pudo conectar al servidor: $e');
+        if (!usuarioValido) {
+          throw CredencialesIncorrectasException(
+            'Usuario o contraseña incorrectos.',
+          );
+        }
 
         final usuarioLocal = await _usuarioRepo.obtenerPorUsername(username);
 
-        if (usuarioLocal != null) {
-          final passwordHash = password;
-
-          final passwordCorrecta = passwordHash == usuarioLocal.password;
-
-          print(
-            'Usuario local encontrado: '
-            '${usuarioLocal.username}',
+        if (usuarioLocal == null) {
+          throw CredencialesIncorrectasException(
+            'No se encontro el usuario local.',
           );
-
-          print(
-            'Contraseña local correcta: '
-            '$passwordCorrecta',
-          );
-
-          if (!passwordCorrecta) {
-            if (!mounted) return;
-
-            setState(() {
-              cargando = false;
-            });
-
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Usuario o contraseña incorrectos.'),
-              ),
-            );
-
-            return;
-          }
-
-          if (tieneToken) {
-            if (!mounted) return;
-
-            setState(() {
-              cargando = false;
-            });
-
-            Navigator.pushReplacement(
-              context,
-              MaterialPageRoute(
-                builder: (_) => const DashboardScreen(
-                  modoAcceso: ModoAcceso.offlineConToken,
-                ),
-              ),
-            );
-
-            return;
-          }
-
-          if (!mounted) return;
-
-          setState(() {
-            cargando = false;
-          });
-
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(
-              builder: (_) =>
-                  const DashboardScreen(modoAcceso: ModoAcceso.offlineSinToken),
-            ),
-          );
-
-          return;
         }
 
-        if (!mounted) return;
+        final rolLocal = usuarioLocal.rol;
 
-        setState(() {
-          cargando = false;
-        });
+        if (!mounted) return;
 
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
-            builder: (_) =>
-                const DashboardScreen(modoAcceso: ModoAcceso.offlineSinToken),
+            builder: (_) => DashboardScreen(
+              modoAcceso: ModoAcceso.offlineSinToken,
+              rol: rolLocal,
+              usuario: usuarioLocal,
+            ),
           ),
         );
       }
-    } catch (e) {
-      print('Error iniciando sesion: $e');
-
+    } on CredencialesIncorrectasException catch (e) {
       if (!mounted) return;
 
-      setState(() {
-        cargando = false;
-      });
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.mensaje)));
+    } on ServidorNoDisponibleException catch (e) {
+      if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Ocurrio un error al iniciar sesion: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.mensaje)));
+    } on ErrorServidorException catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.mensaje)));
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Error al iniciar sesion: $e')));
+    } finally {
+      if (mounted) {
+        setState(() {
+          cargando = false;
+        });
+      }
     }
   }
 

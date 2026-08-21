@@ -73,7 +73,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Sincronización completada')),
+        const SnackBar(content: Text('Sincronizacion completada')),
       );
     } catch (e) {
       if (!mounted) return;

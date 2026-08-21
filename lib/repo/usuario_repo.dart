@@ -101,4 +101,26 @@ class UsuarioRepo {
       whereArgs: [syncId],
     );
   }
+
+  Future<Usuario?> obtenerPorCredenciales(
+  String username,
+  String password,
+) async {
+  final db = await _database.database;
+
+  final resultado = await db.query(
+    'usuarios',
+    where: 'username = ? AND password = ?',
+    whereArgs: [username, password],
+    limit: 1,
+  );
+
+  if (resultado.isEmpty) {
+    return null;
+  }
+
+  return Usuario.fromMap(
+    resultado.first,
+  );
+}
 }
