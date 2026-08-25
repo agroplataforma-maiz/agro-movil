@@ -70,7 +70,7 @@ class _LoginScreenState extends State<LoginScreen> {
           syncId: usuarioServidor['id'].toString(),
           username: usuarioServidor['username'].toString(),
           email: usuarioServidor['email'].toString(),
-          password: '',
+          password: usuarioServidor['password'.toString()],
           nombreCompleto: usuarioServidor['nombre_completo'].toString(),
           rol: usuarioServidor['rol'].toString(),
           updatedAt: DateTime.now().toIso8601String(),
@@ -79,6 +79,15 @@ class _LoginScreenState extends State<LoginScreen> {
 
         final rol = usuarioServidor['rol'].toString();
         
+        final existe = await _usuarioRepo.obtenerPorSyncId(usuario.syncId);
+        if(existe == null){
+          _usuarioRepo.insertarUsuario(usuario);
+          print('=======================Se Guardo========================================');
+        }else{
+          await _usuarioRepo.actualizarUsuario(usuario);
+          print('=======================Se Actualizo local========================================');
+        }
+
         if (!mounted) return;
 
         Navigator.pushReplacement(

@@ -4,6 +4,7 @@ import '../models/usuario_model.dart';
 import '../services/shared_preferences_service.dart';
 import 'dart:async';
 import 'dart:io';
+import 'package:http_parser/http_parser.dart';
 
 class CredencialesIncorrectasException implements Exception {
   final String mensaje;
@@ -180,4 +181,77 @@ class ApiService {
 
     return response.body;
   }
+
+  Future<Map<String, dynamic>> enviarFotoParcela({
+  required String parcelaId,
+  required File archivo,
+  required String subtipo,
+  required String descripcion,
+}) async {
+  try {
+    final token = await _sharedPreferences.obtenerToken();
+
+    if (token == null || token.isEmpty) {
+      throw ErrorServidorException(
+        'No existe un token de autenticacion.',
+      );
+    }
+
+    final request = http.MultipartRequest(
+      'POST',
+      Uri.parse('$baseUrl/medios-parcela/upload'),
+    );
+
+    request.headers['Accept'] = 'application/json';
+    request.headers['Authorization'] = 'Bearer $token';
+
+    request.fields['parcela_id'] = parcelaId;
+    request.fields['subtipo'] = subtipo;
+    request.fields['descripcion'] = descripcion;
+
+    request.files.add(
+      await http.MultipartFile.fromPath(
+        'archivo',
+        archivo.path,
+        filename: 'foto_parcela.jpg',
+        contentType: MediaType('image', 'jpeg'),
+      ),
+    );
+
+    final streamedResponse = await request.send().timeout(
+      const Duration(seconds: 30),
+    );
+
+    final response = await http.Response.fromStream(
+      streamedResponse,
+    );
+
+    if (response.statusCode < 200 ||
+        response.statusCode >= 300) {
+      throw ErrorServidorException(
+        'Error al enviar la imagen: '
+        '${response.statusCode}. '
+        '${response.body}',
+      );
+    }
+
+    final datos = jsonDecode(response.body);
+
+    if (datos is! Map<String, dynamic>) {
+      throw ErrorServidorException(
+        'El servidor devolvio una respuesta invalida.',
+      );
+    }
+
+    return datos;
+  } on SocketException {
+    throw ServidorNoDisponibleException(
+      'No hay conexion con el servidor.',
+    );
+  } on TimeoutException {
+    throw ServidorNoDisponibleException(
+      'El servidor no respondio a tiempo.',
+    );
+  }
+}
 }

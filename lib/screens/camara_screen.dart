@@ -35,11 +35,17 @@ class _CamaraScreenState extends State<CamaraScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'No se pudo abrir la camara: $e',
+            'Error no se pudo abrir la camara: $e',
           ),
         ),
       );
     }
+  }
+
+  void confirmarFotografia() {
+    if (imagen == null) return;
+
+    Navigator.pop(context, imagen);
   }
 
   @override
@@ -66,7 +72,7 @@ class _CamaraScreenState extends State<CamaraScreen> {
                             ),
                             SizedBox(height: 16),
                             Text(
-                              'No hay fotografias',
+                              'No hay fotografias disponibles aun',
                               style: TextStyle(
                                 fontSize: 18,
                               ),
@@ -84,19 +90,46 @@ class _CamaraScreenState extends State<CamaraScreen> {
                         ),
                       ),
               ),
-        
+
               const SizedBox(height: 20),
-        
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  onPressed: abrirCamara,
-                  icon: const Icon(Icons.camera_alt),
-                  label: const Text(
-                    'Tomar fotografia',
+
+              if (imagen == null)
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: abrirCamara,
+                    icon: const Icon(Icons.camera_alt),
+                    label: const Text(
+                      'Tomar una fotografia',
+                    ),
                   ),
+                )
+              else
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: abrirCamara,
+                        icon: const Icon(Icons.refresh),
+                        label: const Text(
+                          'Tomar otra',
+                        ),
+                      ),
+                    ),
+
+                    const SizedBox(width: 12),
+
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: confirmarFotografia,
+                        icon: const Icon(Icons.check),
+                        label: const Text(
+                          'Confirmar',
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ),
             ],
           ),
         ),

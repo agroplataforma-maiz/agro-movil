@@ -1,7 +1,9 @@
 import 'package:agromaiz/models/usuario_model.dart';
+import 'package:agromaiz/screens/datos_screen.dart';
 import 'package:agromaiz/screens/login_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:agromaiz/screens/home_screen.dart';
+import 'package:agromaiz/screens/productores_screen.dart';
 
 enum ModoAcceso { online, offlineSinToken }
 
@@ -25,25 +27,202 @@ class _MenuItem {
   final String titulo;
   final IconData icono;
 
-  const _MenuItem({required this.titulo, required this.icono});
+  const _MenuItem({
+    required this.titulo,
+    required this.icono,
+  });
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
   int indiceSeleccionado = 0;
+  late List<_MenuItem> menuPrincipal;
 
-  final List<_MenuItem> menuPrincipal = const [
-    _MenuItem(titulo: 'Dashboard', icono: Icons.home),
-    _MenuItem(titulo: 'Productores', icono: Icons.agriculture),
-    _MenuItem(titulo: 'Comunidades', icono: Icons.location_city),
-    _MenuItem(titulo: 'Sociocultural', icono: Icons.people),
-    _MenuItem(titulo: 'Fenotipico', icono: Icons.biotech),
-    _MenuItem(titulo: 'Catalogos', icono: Icons.list),
-    _MenuItem(titulo: 'Usuarios', icono: Icons.person),
-    _MenuItem(titulo: 'Mi perfil', icono: Icons.account_circle),
-    _MenuItem(titulo: 'Para comunidades', icono: Icons.description),
-    _MenuItem(titulo: 'Info tecnica', icono: Icons.info),
-    _MenuItem(titulo: 'Inicio', icono: Icons.dashboard),
-  ];
+  @override
+  void initState() {
+    super.initState();
+
+    menuPrincipal = obtenerMenuPorRol();
+  }
+
+  List<_MenuItem> obtenerMenuPorRol() {
+    switch (widget.rol.toLowerCase()) {
+      case 'visualizador':
+        return const [
+          _MenuItem(
+            titulo: 'Inicio',
+            icono: Icons.dashboard,
+          ),
+          _MenuItem(
+            titulo: 'Productores',
+            icono: Icons.agriculture,
+          ),
+          _MenuItem(
+            titulo: 'Comunidades',
+            icono: Icons.location_city,
+          ),
+          _MenuItem(
+            titulo: 'Sociocultural',
+            icono: Icons.people,
+          ),
+          _MenuItem(
+            titulo: 'Fenotipico',
+            icono: Icons.biotech,
+          ),
+          _MenuItem(
+            titulo: 'Mi perfil',
+            icono: Icons.account_circle,
+          ),
+          _MenuItem(
+            titulo: 'Info tecnica',
+            icono: Icons.info,
+          ),
+        ];
+
+      case 'investigador':
+        return const [
+          _MenuItem(
+            titulo: 'Inicio',
+            icono: Icons.dashboard,
+          ),
+          _MenuItem(
+            titulo: 'Productores',
+            icono: Icons.agriculture,
+          ),
+          _MenuItem(
+            titulo: 'Comunidades',
+            icono: Icons.location_city,
+          ),
+          _MenuItem(
+            titulo: 'Sociocultural',
+            icono: Icons.people,
+          ),
+          _MenuItem(
+            titulo: 'Fenotipico',
+            icono: Icons.biotech,
+          ),
+          _MenuItem(
+            titulo: 'Catalogos',
+            icono: Icons.list,
+          ),
+          _MenuItem(
+            titulo: 'Mi perfil',
+            icono: Icons.account_circle,
+          ),
+          _MenuItem(
+            titulo: 'Registrar Datos',
+            icono: Icons.upload,
+          ),
+          _MenuItem(
+            titulo: 'Info tecnica',
+            icono: Icons.info,
+          ),
+        ];
+
+      case 'productor':
+        return const [
+          _MenuItem(
+            titulo: 'Inicio',
+            icono: Icons.dashboard,
+          ),
+          _MenuItem(
+            titulo: 'Mi perfil',
+            icono: Icons.account_circle,
+          ),
+          _MenuItem(
+            titulo: 'Registrar Datos',
+            icono: Icons.upload,
+          ),
+        ];
+
+      case 'tecnico_campo':
+        return const [
+          _MenuItem(
+            titulo: 'Inicio',
+            icono: Icons.dashboard,
+          ),
+          _MenuItem(
+            titulo: 'Productores',
+            icono: Icons.agriculture,
+          ),
+          _MenuItem(
+            titulo: 'Comunidades',
+            icono: Icons.location_city,
+          ),
+          _MenuItem(
+            titulo: 'Sociocultural',
+            icono: Icons.people,
+          ),
+          _MenuItem(
+            titulo: 'Fenotipico',
+            icono: Icons.biotech,
+          ),
+          _MenuItem(
+            titulo: 'Catalogos',
+            icono: Icons.list,
+          ),
+          _MenuItem(
+            titulo: 'Mi perfil',
+            icono: Icons.account_circle,
+          ),
+          _MenuItem(
+            titulo: 'Registrar Datos',
+            icono: Icons.upload,
+          ),
+          _MenuItem(
+            titulo: 'Info tecnica',
+            icono: Icons.info,
+          ),
+        ];
+
+      case 'consultor':
+        return const [
+          _MenuItem(
+            titulo: 'Inicio',
+            icono: Icons.dashboard,
+          ),
+          _MenuItem(
+            titulo: 'Productores',
+            icono: Icons.agriculture,
+          ),
+          _MenuItem(
+            titulo: 'Comunidades',
+            icono: Icons.location_city,
+          ),
+          _MenuItem(
+            titulo: 'Sociocultural',
+            icono: Icons.people,
+          ),
+          _MenuItem(
+            titulo: 'Fenotipico',
+            icono: Icons.biotech,
+          ),
+          _MenuItem(
+            titulo: 'Mi perfil',
+            icono: Icons.account_circle,
+          ),
+          _MenuItem(
+            titulo: 'Para comunidades',
+            icono: Icons.description,
+          ),
+          _MenuItem(
+            titulo: 'Info tecnica',
+            icono: Icons.info,
+          ),
+        ];
+
+      default:
+        return const [
+          _MenuItem(
+            titulo: 'Inicio',
+            icono: Icons.dashboard,
+          ),
+          _MenuItem(
+            titulo: 'Mi perfil',
+            icono: Icons.account_circle,
+          ),
+        ];
+    }
+  }
 
   String get tituloModo {
     switch (widget.modoAcceso) {
@@ -68,7 +247,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void cerrarSesion() {
     Navigator.pushReplacement(
       context,
-      MaterialPageRoute(builder: (context) => const LoginScreen()),
+      MaterialPageRoute(
+        builder: (context) => const LoginScreen(),
+      ),
     );
   }
 
@@ -82,7 +263,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
-  Widget construirItemMenu(_MenuItem item, int index) {
+  Widget construirItemMenu(
+    _MenuItem item,
+    int index,
+  ) {
     return ListTile(
       leading: Icon(item.icono),
       title: Text(item.titulo),
@@ -95,23 +279,26 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return SafeArea(
       child: Column(
         children: [
-          // Título principal
           const Padding(
             padding: EdgeInsets.all(20),
             child: Align(
               alignment: Alignment.centerLeft,
               child: Text(
-                'Agromaiz',
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                'Agromaíz',
+                style: TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
           ),
 
           const Divider(),
 
-          // Rol del usuario
           ListTile(
-            leading: const Icon(Icons.account_circle),
+            leading: const Icon(
+              Icons.account_circle,
+            ),
             title: const Text('Rol'),
             subtitle: Text(widget.rol),
           ),
@@ -122,7 +309,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
             child: ListView.builder(
               itemCount: menuPrincipal.length,
               itemBuilder: (context, index) {
-                return construirItemMenu(menuPrincipal[index], index);
+                return construirItemMenu(
+                  menuPrincipal[index],
+                  index,
+                );
               },
             ),
           ),
@@ -140,84 +330,91 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget construirContenido() {
-  final String titulo =
-      menuPrincipal[indiceSeleccionado].titulo;
+    final String titulo =
+        menuPrincipal[indiceSeleccionado].titulo;
 
-  Widget contenido;
+    Widget contenido;
 
-  if (titulo == 'Inicio') {
-    contenido = HomeScreen(
-      usuario: widget.usuario,
-    );
-  } else {
-    contenido = Center(
-      child: Text(
-        'Contenido de $titulo',
-        style: const TextStyle(
-          fontSize: 28,
-          fontWeight: FontWeight.bold,
-        ),
+    switch (titulo) {
+      case 'Inicio':
+        contenido = HomeScreen(
+          usuario: widget.usuario,
+        );
+        break;
+
+      case 'Productores':
+        contenido = const ProductoresScreen();
+        break;
+
+      case 'Registrar Datos':
+        contenido = DatosScreen(usuario: widget.usuario);
+        break;
+
+      default:
+        contenido = Center(
+          child: Text(
+            'Contenido de $titulo',
+          ),
+        );
+        break;
+    }
+
+    return SafeArea(
+      child: Column(
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(20),
+            child: Row(
+              children: [
+                if (MediaQuery.of(context).size.width < 900)
+                  Builder(
+                    builder: (context) {
+                      return IconButton(
+                        onPressed: () {
+                          Scaffold.of(context).openDrawer();
+                        },
+                        icon: const Icon(Icons.menu),
+                      );
+                    },
+                  ),
+
+                Text(
+                  titulo,
+                  style: const TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+
+                const Spacer(),
+
+                Text(
+                  tituloModo,
+                  style: const TextStyle(
+                    fontSize: 14,
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          const Divider(height: 1),
+
+          Expanded(
+            child: contenido,
+          ),
+        ],
       ),
     );
   }
 
-  return SafeArea(
-    child: Column(
-      children: [
-        // Encabezado
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(20),
-          child: Row(
-            children: [
-              if (MediaQuery.of(context).size.width < 900)
-                Builder(
-                  builder: (context) {
-                    return IconButton(
-                      onPressed: () {
-                        Scaffold.of(context).openDrawer();
-                      },
-                      icon: const Icon(Icons.menu),
-                    );
-                  },
-                ),
-
-              Text(
-                titulo,
-                style: const TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-
-              const Spacer(),
-
-              Text(
-                tituloModo,
-                style: const TextStyle(
-                  fontSize: 14,
-                ),
-              ),
-            ],
-          ),
-        ),
-
-        const Divider(height: 1),
-
-        // Contenido
-        Expanded(
-          child: contenido,
-        ),
-      ],
-    ),
-  );
-}
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      drawer: Drawer(child: construirSidebar()),
-
+      drawer: Drawer(
+        child: construirSidebar(),
+      ),
       body: construirContenido(),
     );
   }

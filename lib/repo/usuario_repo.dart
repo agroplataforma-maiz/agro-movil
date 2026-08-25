@@ -3,25 +3,19 @@ import '../database/agro_database.dart';
 import '../models/usuario_model.dart';
 
 class UsuarioRepo {
-  final AgroDatabase _database =
-      AgroDatabase.instance;
+  final AgroDatabase _database = AgroDatabase.instance;
 
-  Future<int> insertarUsuario(
-    Usuario usuario,
-  ) async {
+  Future<int> insertarUsuario(Usuario usuario) async {
     final db = await _database.database;
 
     return await db.insert(
       'usuarios',
       usuario.toMap(),
-      conflictAlgorithm:
-          ConflictAlgorithm.abort,
+      conflictAlgorithm: ConflictAlgorithm.abort,
     );
   }
 
-  Future<Usuario?> obtenerPorUsername(
-    String username,
-  ) async {
+  Future<Usuario?> obtenerPorUsername(String username) async {
     final db = await _database.database;
 
     final resultado = await db.query(
@@ -35,29 +29,18 @@ class UsuarioRepo {
       return null;
     }
 
-    return Usuario.fromMap(
-      resultado.first,
-    );
+    return Usuario.fromMap(resultado.first);
   }
 
   Future<List<Usuario>> obtenerUsuarios() async {
     final db = await _database.database;
 
-    final resultado = await db.query(
-      'usuarios',
-      orderBy: 'id DESC',
-    );
+    final resultado = await db.query('usuarios', orderBy: 'id DESC');
 
-    return resultado
-        .map(
-          (map) => Usuario.fromMap(map),
-        )
-        .toList();
+    return resultado.map((map) => Usuario.fromMap(map)).toList();
   }
 
-  Future<bool> existeUsername(
-    String username,
-  ) async {
+  Future<bool> existeUsername(String username) async {
     final db = await _database.database;
 
     final resultado = await db.query(
@@ -80,47 +63,69 @@ class UsuarioRepo {
       whereArgs: [0],
     );
 
-    return resultado
-        .map(
-          (map) => Usuario.fromMap(map),
-        )
-        .toList();
+    return resultado.map((map) => Usuario.fromMap(map)).toList();
   }
 
-  Future<void> marcarComoSincronizado(
-    String syncId,
-  ) async {
+  Future<void> marcarComoSincronizado(String syncId) async {
     final db = await _database.database;
 
     await db.update(
       'usuarios',
-      {
-        'sincronizado': 1,
-      },
+      {'sincronizado': 1},
       where: 'sync_id = ?',
       whereArgs: [syncId],
     );
   }
 
   Future<Usuario?> obtenerPorCredenciales(
-  String username,
-  String password,
-) async {
-  final db = await _database.database;
+    String username,
+    String password,
+  ) async {
+    final db = await _database.database;
 
-  final resultado = await db.query(
-    'usuarios',
-    where: 'username = ? AND password = ?',
-    whereArgs: [username, password],
-    limit: 1,
-  );
+    final resultado = await db.query(
+      'usuarios',
+      where: 'username = ? AND password = ?',
+      whereArgs: [username, password],
+      limit: 1,
+    );
 
-  if (resultado.isEmpty) {
-    return null;
+    if (resultado.isEmpty) {
+      return null;
+    }
+
+    return Usuario.fromMap(resultado.first);
   }
 
-  return Usuario.fromMap(
-    resultado.first,
-  );
-}
+  Future<void> actualizarUsuario(Usuario usuario) async {
+    final db = await _database.database;
+
+    final datos = usuario.toMap();
+
+    datos.remove('id');
+
+    await db.update(
+      'usuarios',
+      datos,
+      where: 'sync_id = ?',
+      whereArgs: [usuario.syncId],
+    );
+  }
+
+  Future<Usuario?> obtenerPorSyncId(String syncId) async {
+    final db = await _database.database;
+
+    final resultado = await db.query(
+      'usuarios',
+      where: 'sync_id = ?',
+      whereArgs: [syncId],
+      limit: 1,
+    );
+
+    if (resultado.isEmpty) {
+      return null;
+    }
+
+    return Usuario.fromMap(resultado.first);
+  }
 }

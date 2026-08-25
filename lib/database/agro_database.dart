@@ -2,8 +2,7 @@ import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 
 class AgroDatabase {
-  static final AgroDatabase instance =
-      AgroDatabase._internal();
+  static final AgroDatabase instance = AgroDatabase._internal();
 
   static Database? _database;
 
@@ -22,23 +21,17 @@ class AgroDatabase {
   Future<Database> _initDatabase() async {
     final databasePath = await getDatabasesPath();
 
-    final path = join(
-      databasePath,
-      'Agromaiz.db',
-    );
+    final path = join(databasePath, 'Agromaiz.db');
 
     return await openDatabase(
       path,
-      version: 2,
+      version: 3,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
     );
   }
 
-  Future<void> _onCreate(
-    Database db,
-    int version,
-  ) async {
+  Future<void> _onCreate(Database db, int version) async {
     await db.execute('''
       CREATE TABLE usuarios (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -52,25 +45,49 @@ class AgroDatabase {
         sincronizado INTEGER NOT NULL DEFAULT 0
       )
     ''');
+
+    await db.execute('''
+      CREATE TABLE imagenes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        parcela_id TEXT NOT NULL,
+        ruta_archivo TEXT NOT NULL,
+        nombre_archivo TEXT NOT NULL,
+        subtipo TEXT NOT NULL,
+        descripcion TEXT NOT NULL,
+        fecha_creacion TEXT NOT NULL,
+        sincronizado INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
   }
 
-  Future<void> _onUpgrade(
-    Database db,
-    int oldVersion,
-    int newVersion,
-  ) async {
-    if (oldVersion < 2) {
-      await db.execute(
-        'ALTER TABLE usuarios ADD COLUMN sync_id TEXT',
-      );
+Future<void> _onUpgrade(
+  Database db,
+  int oldVersion,
+  int newVersion,
+) async {
+  if (oldVersion < 2) {
+    await db.execute('ALTER TABLE usuarios ADD COLUMN sync_id TEXT');
 
-      await db.execute(
-        'ALTER TABLE usuarios ADD COLUMN updated_at TEXT',
-      );
+    await db.execute('ALTER TABLE usuarios ADD COLUMN updated_at TEXT');
 
-      await db.execute(
-        'ALTER TABLE usuarios ADD COLUMN sincronizado INTEGER NOT NULL DEFAULT 0',
-      );
-    }
+    await db.execute(
+      'ALTER TABLE usuarios ADD COLUMN sincronizado INTEGER NOT NULL DEFAULT 0',
+    );
   }
+
+  if (oldVersion < 3) {
+    await db.execute('''
+      CREATE TABLE imagenes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        parcela_id TEXT NOT NULL,
+        ruta_archivo TEXT NOT NULL,
+        nombre_archivo TEXT NOT NULL,
+        subtipo TEXT NOT NULL,
+        descripcion TEXT NOT NULL,
+        fecha_creacion TEXT NOT NULL,
+        sincronizado INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
+  }
+}
 }
