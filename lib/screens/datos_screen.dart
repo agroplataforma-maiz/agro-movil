@@ -1,5 +1,4 @@
 import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:agromaiz/models/usuario_model.dart';
@@ -70,7 +69,7 @@ class _DatosScreenState extends State<DatosScreen> {
 
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Activa la ubicacion de tu dispositivo.'),
+            content: Text('Activa la ubicacion GPS de tu dispositivo.'),
           ),
         );
 
@@ -108,21 +107,54 @@ class _DatosScreenState extends State<DatosScreen> {
       }
 
       final posicion = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
+        locationSettings: AndroidSettings(
+          accuracy: LocationAccuracy.bestForNavigation,
+          timeLimit: const Duration(seconds: 60),
         ),
       );
+
+      print('LATITUD: ${posicion.latitude}');
+      print('LONGITUD: ${posicion.longitude}');
+      print('PRECISION: ${posicion.accuracy}');
+      print('ALTITUD: ${posicion.altitude}');
+      print('TIMESTAMP: ${posicion.timestamp}');
+
+      if (posicion.accuracy > 30) {
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'La ubicacion GPS no es suficientemente precisa. '
+              'Precision actual: '
+              '${posicion.accuracy.toStringAsFixed(0)} m. '
+              'Espera unos segundos y vuelve a intentarlo.',
+            ),
+          ),
+        );
+
+        return;
+      }
 
       if (!mounted) return;
 
       setState(() {
         posicionActual = posicion;
       });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Ubicacion obtenida. Precision: '
+            '${posicion.accuracy.toStringAsFixed(2)} m',
+          ),
+        ),
+      );
     } catch (e) {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo obtener la ubicacion: $e')),
+        SnackBar(content: Text('No se pudo obtener la ubicacion GPS: $e')),
       );
     } finally {
       if (mounted) {
@@ -151,14 +183,25 @@ class _DatosScreenState extends State<DatosScreen> {
       });
 
       final imagenGuardada = await _almacenamiento.guardarImagen(imagen!);
+      final nombreArchivo = imagenGuardada.path
+          .split(Platform.pathSeparator)
+          .last;
+      final pesoBytes = await imagenGuardada.length();
+      final pesoKb = (pesoBytes / 1024).ceil();
 
       final nuevaImagen = ImagenParcelaModel(
-        parcelaId: widget.usuario.syncId,
+        parcelaId: 'adb07ce9-4b6e-4657-be3e-32defedebb00',
         rutaArchivo: imagenGuardada.path,
-        nombreArchivo: 'foto_parcela.jpg',
+        nombreArchivo: nombreArchivo,
         subtipo: subtipoSeleccionado!,
         descripcion: descripcionController.text.trim(),
+        uuidEnvio: null,
+        latitud: posicionActual!.latitude,
+        longitud: posicionActual!.longitude,
+        altitudM: posicionActual!.altitude,
+        precisionGps: posicionActual!.accuracy,
         fechaCreacion: DateTime.now().toIso8601String(),
+        pesoKb: pesoKb,
         sincronizado: 0,
       );
 

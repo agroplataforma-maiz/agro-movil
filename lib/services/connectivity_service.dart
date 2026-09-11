@@ -40,7 +40,6 @@ class ConnectivityService {
 
     try {
       await _apiService.probarConexion();
-
       await _syncService.sincronizarUsuarios();
     } catch (_) {
     } finally {

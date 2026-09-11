@@ -138,7 +138,8 @@ Future<void> cargarUsuariosServidor() async {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Usuarios registrados')),
+      backgroundColor: Colors.white,
+      appBar: AppBar(title: const Text('Usuarios registrados',)),
       body: SafeArea(
         child: cargando
             ? const Center(child: CircularProgressIndicator())
@@ -228,6 +229,7 @@ Future<void> cargarUsuariosServidor() async {
               ),
 
               Card(
+                color: Colors.white,
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(

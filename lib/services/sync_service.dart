@@ -74,7 +74,8 @@ class SyncService {
 
             print(
               'Imagen local no encontrada, '
-              'se elimino de pendientes: ${imagen.id}',
+              'se elimino de pendientes: '
+              '${imagen.id}',
             );
 
             continue;
@@ -82,15 +83,30 @@ class SyncService {
 
           final archivo = File(imagen.rutaArchivo);
 
-          print('Ruta de imagen: ${imagen.rutaArchivo}');
-          print('Nombre de archivo: ${imagen.nombreArchivo}');
-          print('Extensión: ${path.extension(imagen.rutaArchivo)}');
+          print('Sincronizando imagen: ''${imagen.id}',);
+          print('Ruta: ${imagen.rutaArchivo}');
+          print('Nombre: ${imagen.nombreArchivo}');
+          print('Parcela: ${imagen.parcelaId}');
+          print('Latitud: ${imagen.latitud}');
+          print('Longitud: ${imagen.longitud}');
+          print('Altitud: ${imagen.altitudM}');
+          print('Precision GPS: ''${imagen.precisionGps}',);
+          print('Subtipo: ${imagen.subtipo}');
+          print('Descripcion: ${imagen.descripcion}');
+          print('UUID envio: ${imagen.uuidEnvio}');
+          print('Extension: ''${path.extension(imagen.rutaArchivo)}',);
 
           await _apiService.enviarFotoParcela(
             parcelaId: imagen.parcelaId,
             archivo: archivo,
+            nombreArchivo: imagen.nombreArchivo,
             subtipo: imagen.subtipo,
             descripcion: imagen.descripcion,
+            uuidEnvio: imagen.uuidEnvio,
+            latitud: imagen.latitud,
+            longitud: imagen.longitud,
+            altitudM: imagen.altitudM,
+            precisionGps: imagen.precisionGps,
           );
 
           await _almacenamientoImagen.eliminarImagen(imagen.rutaArchivo);
@@ -122,13 +138,17 @@ class SyncService {
     _sincronizando = true;
 
     try {
-      print('================0 INICIANDO SINCRONIZACION ==============');
+      print(
+        '================ INICIANDO SINCRONIZACION ================',
+      );
 
       await sincronizarUsuarios();
 
       await sincronizarImagenes();
 
-      print('=============== SINCRONIZACION FINALIZADA ===============');
+      print(
+        '=============== SINCRONIZACION FINALIZADA ===============',
+      );
     } finally {
       _sincronizando = false;
     }

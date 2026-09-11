@@ -1,5 +1,5 @@
 import 'dart:io';
-
+import '../services/almacenamiento_imagen_service.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -12,32 +12,33 @@ class CamaraScreen extends StatefulWidget {
 
 class _CamaraScreenState extends State<CamaraScreen> {
   final ImagePicker _picker = ImagePicker();
+  final AlmacenamientoImagenService _almacenamientoImagen =
+      AlmacenamientoImagenService();
 
   File? imagen;
 
   Future<void> abrirCamara() async {
     try {
-      final XFile? foto = await _picker.pickImage(
-        source: ImageSource.camera,
-        imageQuality: 85,
-      );
+      final XFile? foto = await _picker.pickImage(source: ImageSource.camera);
 
       if (foto == null) {
         return;
       }
 
+      final archivoOriginal = File(foto.path);
+
+      final archivoOptimizado = await _almacenamientoImagen.guardarImagen(
+        archivoOriginal,
+      );
+
       setState(() {
-        imagen = File(foto.path);
+        imagen = archivoOptimizado;
       });
     } catch (e) {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Error no se pudo abrir la camara: $e',
-          ),
-        ),
+        SnackBar(content: Text('Error no se pudo procesar la camara: $e')),
       );
     }
   }
@@ -51,9 +52,7 @@ class _CamaraScreenState extends State<CamaraScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Camara'),
-      ),
+      appBar: AppBar(title: const Text('Camara')),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(16),
@@ -63,26 +62,19 @@ class _CamaraScreenState extends State<CamaraScreen> {
                 child: imagen == null
                     ? const Center(
                         child: Column(
-                          mainAxisAlignment:
-                              MainAxisAlignment.center,
+                          mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(
-                              Icons.camera_alt,
-                              size: 100,
-                            ),
+                            Icon(Icons.camera_alt, size: 100),
                             SizedBox(height: 16),
                             Text(
                               'No hay fotografias disponibles aun',
-                              style: TextStyle(
-                                fontSize: 18,
-                              ),
+                              style: TextStyle(fontSize: 18),
                             ),
                           ],
                         ),
                       )
                     : ClipRRect(
-                        borderRadius:
-                            BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(12),
                         child: Image.file(
                           imagen!,
                           width: double.infinity,
@@ -99,9 +91,7 @@ class _CamaraScreenState extends State<CamaraScreen> {
                   child: ElevatedButton.icon(
                     onPressed: abrirCamara,
                     icon: const Icon(Icons.camera_alt),
-                    label: const Text(
-                      'Tomar una fotografia',
-                    ),
+                    label: const Text('Tomar una fotografia'),
                   ),
                 )
               else
@@ -111,9 +101,7 @@ class _CamaraScreenState extends State<CamaraScreen> {
                       child: OutlinedButton.icon(
                         onPressed: abrirCamara,
                         icon: const Icon(Icons.refresh),
-                        label: const Text(
-                          'Tomar otra',
-                        ),
+                        label: const Text('Tomar otra'),
                       ),
                     ),
 
@@ -123,9 +111,7 @@ class _CamaraScreenState extends State<CamaraScreen> {
                       child: ElevatedButton.icon(
                         onPressed: confirmarFotografia,
                         icon: const Icon(Icons.check),
-                        label: const Text(
-                          'Confirmar',
-                        ),
+                        label: const Text('Confirmar'),
                       ),
                     ),
                   ],
