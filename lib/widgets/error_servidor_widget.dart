@@ -27,10 +27,7 @@ class ErrorServidorWidget extends StatelessWidget {
           content: SingleChildScrollView(
             child: SelectableText(
               errorTecnico,
-              style: const TextStyle(
-                fontFamily: 'monospace',
-                fontSize: 12,
-              ),
+              style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
             ),
           ),
           actions: [
@@ -54,19 +51,14 @@ class ErrorServidorWidget extends StatelessWidget {
       decoration: BoxDecoration(
         color: const Color(0xFFFFF8F0),
         borderRadius: BorderRadius.circular(15),
-        border: Border.all(
-          color: const Color(0xFFFFD9A8),
-        ),
+        border: Border.all(color: const Color(0xFFFFD9A8)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(
-                Icons.cloud_off_outlined,
-                color: naranja,
-              ),
+              const Icon(Icons.cloud_off_outlined, color: naranja),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -95,13 +87,8 @@ class ErrorServidorWidget extends StatelessWidget {
                 onPressed: () {
                   _mostrarErrorTecnico(context);
                 },
-                icon: const Icon(
-                  Icons.code,
-                  size: 18,
-                ),
-                label: const Text(
-                  'Ver error tecnico',
-                ),
+                icon: const Icon(Icons.code, size: 18),
+                label: const Text('Ver error tecnico'),
                 style: TextButton.styleFrom(
                   foregroundColor: texto,
                   padding: EdgeInsets.zero,
@@ -111,10 +98,7 @@ class ErrorServidorWidget extends StatelessWidget {
                 const SizedBox(width: 16),
                 TextButton.icon(
                   onPressed: onReintentar,
-                  icon: const Icon(
-                    Icons.refresh,
-                    size: 18,
-                  ),
+                  icon: const Icon(Icons.refresh, size: 18),
                   label: const Text('Reintentar'),
                   style: TextButton.styleFrom(
                     foregroundColor: texto,

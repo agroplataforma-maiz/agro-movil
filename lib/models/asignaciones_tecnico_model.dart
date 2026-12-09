@@ -27,40 +27,28 @@ class AsignacionTecnicoProductor {
     this.actualizadoEn,
   });
 
-  factory AsignacionTecnicoProductor.fromJson(
-    Map<String, dynamic> json,
-  ) {
+  factory AsignacionTecnicoProductor.fromJson(Map<String, dynamic> json) {
     return AsignacionTecnicoProductor(
       id: json['id']?.toString() ?? '',
       tecnicoCampoId: json['tecnico_campo_id']?.toString() ?? '',
       productorId: json['productor_id']?.toString() ?? '',
       estado: json['estado']?.toString() ?? '',
       fechaAsignacion: json['fecha_asignacion'] != null
-          ? DateTime.tryParse(
-              json['fecha_asignacion'].toString(),
-            )
+          ? DateTime.tryParse(json['fecha_asignacion'].toString())
           : null,
       fechaFinalizacion: json['fecha_finalizacion'] != null
-          ? DateTime.tryParse(
-              json['fecha_finalizacion'].toString(),
-            )
+          ? DateTime.tryParse(json['fecha_finalizacion'].toString())
           : null,
       notas: json['notas']?.toString() ?? '',
-      motivoFinalizacion:
-          json['motivo_finalizacion']?.toString() ?? '',
-      asignadoPorUsuarioId:
-          json['asignado_por_usuario_id']?.toString() ?? '',
+      motivoFinalizacion: json['motivo_finalizacion']?.toString() ?? '',
+      asignadoPorUsuarioId: json['asignado_por_usuario_id']?.toString() ?? '',
       finalizadoPorUsuarioId:
           json['finalizado_por_usuario_id']?.toString() ?? '',
       creadoEn: json['creado_en'] != null
-          ? DateTime.tryParse(
-              json['creado_en'].toString(),
-            )
+          ? DateTime.tryParse(json['creado_en'].toString())
           : null,
       actualizadoEn: json['actualizado_en'] != null
-          ? DateTime.tryParse(
-              json['actualizado_en'].toString(),
-            )
+          ? DateTime.tryParse(json['actualizado_en'].toString())
           : null,
     );
   }

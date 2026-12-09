@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../services/api_service.dart';
-import 'package:agromaiz/models/tecnico_model.dart';
-import 'package:agromaiz/models/asignaciones_tecnico_model.dart';
-import 'package:agromaiz/widgets/error_servidor_widget.dart';
+import 'package:Agromaiz/models/tecnico_model.dart';
+import 'package:Agromaiz/models/tecnico-productor_model.dart';
+import 'package:Agromaiz/models/asignaciones_tecnico_model.dart';
+import 'package:Agromaiz/widgets/error_servidor_widget.dart';
 
 class TecnicosScreen extends StatefulWidget {
   final String rolUsuario;
@@ -283,16 +284,22 @@ class _TecnicosScreenState extends State<TecnicosScreen> {
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (context) {
-        return Dialog(
-          insetPadding: const EdgeInsets.all(20),
-          child: SingleChildScrollView(child: _formularioTecnico()),
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return Dialog(
+              insetPadding: const EdgeInsets.all(20),
+              child: SingleChildScrollView(
+                child: _formularioTecnico(setDialogState),
+              ),
+            );
+          },
         );
       },
     );
   }
 
-  Widget _formularioTecnico() {
+  Widget _formularioTecnico(StateSetter setDialogState) {
     return Padding(
       padding: const EdgeInsets.all(20),
       child: Form(
@@ -402,13 +409,17 @@ class _TecnicosScreenState extends State<TecnicosScreen> {
               controller: _passwordController,
               obscureText: _ocultarPassword,
               suffixIcon: IconButton(
+                tooltip: _ocultarPassword
+                    ? 'Mostrar contraseña'
+                    : 'Ocultar contraseña',
                 icon: Icon(
-                  _ocultarPassword ? Icons.visibility : Icons.visibility_off,
+                  _ocultarPassword ? Icons.visibility_off : Icons.visibility,
+                  color: verdeCultivo,
                 ),
                 onPressed: _enviandoTecnico
                     ? null
                     : () {
-                        setState(() {
+                        setDialogState(() {
                           _ocultarPassword = !_ocultarPassword;
                         });
                       },
@@ -457,7 +468,7 @@ class _TecnicosScreenState extends State<TecnicosScreen> {
   }
 
   Future<void> _abrirDialogoAsignacion(Map<String, dynamic> tecnico) async {
-    await showDialog(
+    final resultado = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) {
@@ -468,6 +479,16 @@ class _TecnicosScreenState extends State<TecnicosScreen> {
         );
       },
     );
+
+    if (resultado == true && mounted) {
+      await _cargarAsignaciones();
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Productor asignado correctamente.')),
+      );
+    }
   }
 
   Widget _datoTarjeta(IconData icono, String texto) {
@@ -861,7 +882,6 @@ class _TecnicosScreenState extends State<TecnicosScreen> {
 
             const SizedBox(height: 18),
 
-            // TECNICO
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(12),
@@ -910,7 +930,6 @@ class _TecnicosScreenState extends State<TecnicosScreen> {
 
             const SizedBox(height: 10),
 
-            // PRODUCTOR
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(12),
@@ -982,7 +1001,6 @@ class _TecnicosScreenState extends State<TecnicosScreen> {
 
             const Divider(height: 20),
 
-            // IDs TECNICOS / SISTEMA
             ExpansionTile(
               tilePadding: EdgeInsets.zero,
               childrenPadding: EdgeInsets.zero,
@@ -1153,6 +1171,7 @@ class _TecnicosScreenState extends State<TecnicosScreen> {
     _institucionController.clear();
     _especialidadController.clear();
     _notasController.clear();
+
     _ocultarPassword = true;
   }
 
@@ -1400,20 +1419,30 @@ class _DialogoAsignacionProductorState
       return;
     }
 
+    final tecnicoId = widget.tecnico['id']?.toString();
+
+    if (tecnicoId == null || tecnicoId.isEmpty) {
+      _mostrarMensaje('No se pudo obtener el ID del técnico.');
+      return;
+    }
+
     setState(() {
       enviando = true;
     });
 
     try {
-      await Future.delayed(const Duration(milliseconds: 500));
+      final asignacion = TecnicoProductorModel(
+        tecnicoCampoId: tecnicoId,
+        productorId: productorSeleccionado!,
+        estado: estadoSeleccionado,
+        notas: notasController.text.trim(),
+      );
+
+      await widget.apiService.asignarTecnicoProductor(asignacion);
 
       if (!mounted) return;
 
       Navigator.of(context).pop(true);
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Asignacion preparada correctamente.')),
-      );
     } on ServidorNoDisponibleException catch (e) {
       _error(e.toString());
     } on ErrorServidorException catch (e) {

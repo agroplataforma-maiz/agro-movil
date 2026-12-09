@@ -1,10 +1,18 @@
+import 'package:Agromaiz/widgets/agromaiz_loading_widget.dart';
 import 'package:flutter/material.dart';
-import 'package:agromaiz/screens/registro_screen.dart';
+import 'package:Agromaiz/screens/registro_screen.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../screens/dashboard_screen.dart';
 import '../repo/usuario_repo.dart';
 import '../services/api_service.dart';
-import 'package:agromaiz/models/usuario_model.dart';
+import 'package:Agromaiz/models/usuario_model.dart';
+import 'dart:io';
+import 'package:Agromaiz/controllers/theme_controller.dart';
+import 'package:Agromaiz/widgets/toogle_theme_widget.dart';
+import '../services/connectivity_service.dart';
+import 'package:Agromaiz/repo/descarga_offline_entrada_repo.dart';
+import 'package:Agromaiz/database/agro_database.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -27,6 +35,38 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
+  @override
+  void initState() {
+    super.initState();
+    probarFirebase();
+  }
+
+  Future<void> probarFirebase() async {
+    debugPrint('INICIANDO PRUEBA DE FIREBASE');
+
+    try {
+      final messaging = FirebaseMessaging.instance;
+
+      final permiso = await messaging.requestPermission(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
+
+      debugPrint('PERMISO FIREBASE: ${permiso.authorizationStatus}');
+
+      final token = await messaging.getToken();
+
+      if (token != null) {
+        debugPrint('TOKEN FCM: $token');
+      } else {
+        debugPrint('TOKEN FCM: No disponible');
+      }
+    } catch (e) {
+      debugPrint('ERROR FIREBASE: $e');
+    }
+  }
+
   Future<bool> verificarConexion() async {
     try {
       await _apiService.probarConexion();
@@ -46,6 +86,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> iniciarSesion() async {
+    if (cargando) return;
     FocusScope.of(context).unfocus();
 
     setState(() {
@@ -53,7 +94,7 @@ class _LoginScreenState extends State<LoginScreen> {
     });
 
     final username = usuarioController.text.trim();
-    final password = passwordController.text;
+    final password = passwordController.text.trim();
 
     try {
       final conectado = await verificarConexion();
@@ -78,25 +119,34 @@ class _LoginScreenState extends State<LoginScreen> {
         );
 
         final rol = usuarioServidor['rol'].toString();
-        
+
         final existe = await _usuarioRepo.obtenerPorSyncId(usuario.syncId);
-        if(existe == null){
-          _usuarioRepo.insertarUsuario(usuario);
-          print('=======================Se Guardo========================================');
-        }else{
+
+        if (existe == null) {
+          await _usuarioRepo.insertarUsuario(usuario);
+
+          print(
+            '=======================Se Guardo========================================',
+          );
+        } else {
           await _usuarioRepo.actualizarUsuario(usuario);
-          print('=======================Se Actualizo local========================================');
+
+          print(
+            '=======================Se Actualizo local========================================',
+          );
         }
+
+        ConnectivityService.instance.iniciar(usuario.syncId);
 
         if (!mounted) return;
 
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
-            builder: (_) => DashboardScreen(
-              modoAcceso: ModoAcceso.online,
-              rol: rol,
+            builder: (_) => DescargaOfflineEntrada(
               usuario: usuario,
+              rol: rol,
+              database: AgroDatabase.instance.database,
             ),
           ),
         );
@@ -118,6 +168,8 @@ class _LoginScreenState extends State<LoginScreen> {
         }
 
         final rolLocal = usuarioLocal.rol;
+
+        ConnectivityService.instance.iniciar(usuarioLocal.syncId);
 
         if (!mounted) return;
 
@@ -165,17 +217,49 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  void entrarComoInvitado() {
+    FocusScope.of(context).unfocus();
+
+    final usuarioInvitado = Usuario(
+      syncId: 'invitado',
+      username: 'invitado',
+      email: 'invitado@local',
+      password: '',
+      nombreCompleto: 'Usuario invitado',
+      rol: 'invitado',
+      updatedAt: DateTime.now().toIso8601String(),
+      sincronizado: false,
+    );
+
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: (_) => DashboardScreen(
+          modoAcceso: ModoAcceso.offlineSinToken,
+          rol: 'invitado',
+          usuario: usuarioInvitado,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    const verdeCultivo = Color(0xFF356B4F);
-    const tierra = Color(0xFFF4EFE4);
-    const doradoMaiz = Color(0xFFD4A73A);
-    const textoPrincipal = Color(0xFF26332C);
-    const textoSecundario = Color(0xFF68736C);
-    const borde = Color(0xFFD7DED8);
+    final theme = Theme.of(context);
+    final colores = theme.colorScheme;
+
+    final verdeCultivo = colores.primary;
+    final tierra = theme.scaffoldBackgroundColor;
+    final doradoMaiz = colores.secondary;
+    final textoPrincipal = colores.onSurface;
+    final textoSecundario = colores.onSurfaceVariant;
+    final borde = theme.dividerColor;
+
     return Scaffold(
       backgroundColor: tierra,
-      body: SafeArea(
+      body: Stack(
+        children: [
+          SafeArea(
         child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
@@ -184,7 +268,18 @@ class _LoginScreenState extends State<LoginScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const SizedBox(height: 22),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: ThemeToggle(
+                      modoOscuro: ThemeController.of(context).modoOscuro,
+                      onChanged: (valor) {
+                        ThemeController.of(context).cambiarTema(valor);
+                      },
+                    ),
+                  ),
+
+                  const SizedBox(height: 8),
+
                   Text(
                     'Agromaíz',
                     textAlign: TextAlign.center,
@@ -209,7 +304,6 @@ class _LoginScreenState extends State<LoginScreen> {
                     margin: EdgeInsets.zero,
                     elevation: 3,
                     shadowColor: Colors.black.withValues(alpha: 0.08),
-                    color: Colors.white,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(20),
                     ),
@@ -245,30 +339,30 @@ class _LoginScreenState extends State<LoginScreen> {
                             decoration: InputDecoration(
                               hintText: 'Ingresa tu usuario',
                               hintStyle: GoogleFonts.spaceMono(
-                                color: const Color(0xFF9AA39D),
+                                color: colores.onSurfaceVariant,
                                 fontSize: 13,
                               ),
-                              prefixIcon: const Icon(
+                              prefixIcon: Icon(
                                 Icons.person_outline,
                                 color: verdeCultivo,
                               ),
                               filled: true,
-                              fillColor: const Color(0xFFF8FAF8),
+                              fillColor: colores.surfaceContainerHighest,
                               contentPadding: const EdgeInsets.symmetric(
                                 vertical: 16,
                                 horizontal: 16,
                               ),
                               border: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(12),
-                                borderSide: const BorderSide(color: borde),
+                                borderSide: BorderSide(color: borde),
                               ),
                               enabledBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(12),
-                                borderSide: const BorderSide(color: borde),
+                                borderSide: BorderSide(color: borde),
                               ),
                               focusedBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(12),
-                                borderSide: const BorderSide(
+                                borderSide: BorderSide(
                                   color: verdeCultivo,
                                   width: 1.5,
                                 ),
@@ -298,10 +392,10 @@ class _LoginScreenState extends State<LoginScreen> {
                             decoration: InputDecoration(
                               hintText: 'Ingresa tu contraseña',
                               hintStyle: GoogleFonts.spaceMono(
-                                color: const Color(0xFF9AA39D),
+                                color: colores.onSurfaceVariant,
                                 fontSize: 13,
                               ),
-                              prefixIcon: const Icon(
+                              prefixIcon: Icon(
                                 Icons.lock_outline,
                                 color: verdeCultivo,
                               ),
@@ -319,22 +413,22 @@ class _LoginScreenState extends State<LoginScreen> {
                                 ),
                               ),
                               filled: true,
-                              fillColor: const Color(0xFFF8FAF8),
+                              fillColor: colores.surfaceContainerHighest,
                               contentPadding: const EdgeInsets.symmetric(
                                 vertical: 16,
                                 horizontal: 16,
                               ),
                               border: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(12),
-                                borderSide: const BorderSide(color: borde),
+                                borderSide: BorderSide(color: borde),
                               ),
                               enabledBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(12),
-                                borderSide: const BorderSide(color: borde),
+                                borderSide: BorderSide(color: borde),
                               ),
                               focusedBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(12),
-                                borderSide: const BorderSide(
+                                borderSide: BorderSide(
                                   color: verdeCultivo,
                                   width: 1.5,
                                 ),
@@ -346,33 +440,13 @@ class _LoginScreenState extends State<LoginScreen> {
                             height: 52,
                             child: ElevatedButton(
                               onPressed: cargando ? null : iniciarSesion,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: verdeCultivo,
-                                foregroundColor: Colors.white,
-                                elevation: 1,
-                                shadowColor: Colors.black.withValues(
-                                  alpha: 0.15,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
+                              child: Text(
+                                cargando ? 'Iniciando sesión...' : 'Ingresar',
+                                style: GoogleFonts.spaceMono(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.bold,
                                 ),
                               ),
-                              child: cargando
-                                  ? const SizedBox(
-                                      width: 22,
-                                      height: 22,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: Colors.white,
-                                      ),
-                                    )
-                                  : Text(
-                                      'Ingresar',
-                                      style: GoogleFonts.spaceMono(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
                             ),
                           ),
                           const SizedBox(height: 12),
@@ -392,7 +466,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                     },
                               style: OutlinedButton.styleFrom(
                                 foregroundColor: verdeCultivo,
-                                side: const BorderSide(
+                                side: BorderSide(
                                   color: verdeCultivo,
                                   width: 1.2,
                                 ),
@@ -409,27 +483,118 @@ class _LoginScreenState extends State<LoginScreen> {
                               ),
                             ),
                           ),
+                          const SizedBox(height: 12),
+
+                          SizedBox(
+                            height: 52,
+                            child: OutlinedButton.icon(
+                              onPressed: cargando ? null : entrarComoInvitado,
+                              icon: const Icon(
+                                Icons.visibility_outlined,
+                                size: 21,
+                              ),
+                              label: Text(
+                                'Entrar como invitado',
+                                style: GoogleFonts.spaceMono(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: textoSecundario,
+                                side: BorderSide(color: borde, width: 1.2),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                            ),
+                          ),
                         ],
                       ),
                     ),
                   ),
                   const SizedBox(height: 24),
-                  Row(
+                  Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(
-                        Icons.eco_outlined,
-                        size: 16,
-                        color: doradoMaiz,
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const SizedBox(width: 8),
+                          Text(
+                            'Tecnologico Nacional de Mexico',
+                            style: GoogleFonts.spaceMono(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                              color: textoSecundario,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 8),
                       Text(
-                        'Tecnologico Nacional Campus Ciudad Valles',
+                        'Instituto Tecnologico de Ciudad Valles',
                         style: GoogleFonts.spaceMono(
                           fontSize: 10,
                           fontWeight: FontWeight.w600,
                           color: textoSecundario,
                           letterSpacing: 0.5,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colores.surface,
+                          borderRadius: BorderRadius.circular(30),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Expanded(
+                              child: SizedBox(
+                                height: 42,
+                                child: Image.asset(
+                                  'lib/assets/LOGOTECNM.png',
+                                  fit: BoxFit.contain,
+                                ),
+                              ),
+                            ),
+                            Container(
+                              width: 1,
+                              height: 32,
+                              color: colores.outlineVariant,
+                            ),
+                            Expanded(
+                              flex: 2,
+                              child: SizedBox(
+                                height: 42,
+                                child: Image.asset(
+                                  'lib/assets/secihti.png',
+                                  fit: BoxFit.contain,
+                                ),
+                              ),
+                            ),
+                            Container(
+                              width: 1,
+                              height: 32,
+                              color: colores.outlineVariant,
+                            ),
+                            Expanded(
+                              child: SizedBox(
+                                height: 42,
+                                child: Image.asset(
+                                  'lib/assets/logotec.png',
+                                  fit: BoxFit.contain,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
@@ -439,7 +604,84 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           ),
         ),
+          ),
+          AgromaizLoadingOverlay(
+            visible: cargando,
+            mensaje: 'Iniciando sesión...',
+            // logoAsset: 'lib/assets/logo_agromaiz.png',
+          ),
+        ],
       ),
     );
+  }
+
+  Future<void> probarInternet(BuildContext context) async {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const AlertDialog(
+        content: Row(
+          children: [
+            CircularProgressIndicator(),
+            SizedBox(width: 16),
+            Text('Probando conexión...'),
+          ],
+        ),
+      ),
+    );
+
+    try {
+      final socket = await Socket.connect(
+        '8.8.8.8',
+        53,
+        timeout: const Duration(seconds: 5),
+      );
+
+      socket.destroy();
+
+      if (context.mounted) {
+        Navigator.pop(context);
+
+        showDialog(
+          context: context,
+          builder: (_) => AlertDialog(
+            title: const Text('Conexión exitosa'),
+            content: const Text(
+              'El telefono tiene conexion a Internet.\n\n'
+              'Conexión con Google DNS (8.8.8.8): EXITOSA',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Aceptar'),
+              ),
+            ],
+          ),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        Navigator.pop(context);
+
+        showDialog(
+          context: context,
+          builder: (_) => AlertDialog(
+            title: const Text('Sin conexión'),
+            content: Text(
+              'No se pudo establecer conexión con '
+              '8.8.8.8:53.\n\n'
+              'El teléfono podría no tener acceso a Internet.\n\n'
+              'Error: $e',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Aceptar'),
+              ),
+            ],
+          ),
+        );
+      }
+    }
   }
 }

@@ -1,9 +1,13 @@
+import 'dart:convert';
+import 'package:Agromaiz/services/consulta_offline_service.dart';
+import 'package:Agromaiz/models/usuario_model.dart';
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
-import 'package:agromaiz/models/tecnico-productor_model.dart';
+import 'package:Agromaiz/models/tecnico-productor_model.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:agromaiz/widgets/error_servidor_widget.dart';
-import 'package:agromaiz/models/productor_model.dart';
+import 'package:Agromaiz/widgets/error_servidor_widget.dart';
+import 'package:Agromaiz/models/productor_model.dart';
+import 'package:Agromaiz/models/comunidad_model.dart';
 
 class ProductoresScreen extends StatefulWidget {
   final String rolUsuario;
@@ -16,6 +20,9 @@ class ProductoresScreen extends StatefulWidget {
 
 class _ProductoresScreenState extends State<ProductoresScreen> {
   bool get esTecnicoCampo => widget.rolUsuario == 'tecnico_campo';
+
+  static const int tipoProductorIdFijo = 1;
+  static const int localidadIdFija = 2;
 
   static const verdeCultivo = Color(0xFF356B4F);
   static const tierra = Color(0xFFF4EFE4);
@@ -40,16 +47,27 @@ class _ProductoresScreenState extends State<ProductoresScreen> {
   final _municipioIdController = TextEditingController();
   final _localidadIdController = TextEditingController();
   final _ubicacionIdController = TextEditingController();
+  final _usernameProductorController = TextEditingController();
+  final _passwordProductorController = TextEditingController();
 
   List<Map<String, dynamic>> usuarios = [];
   List<Map<String, dynamic>> productores = [];
   List<Map<String, dynamic>> tecnicos = [];
 
+  List<MunicipioModel> municipios = [];
+  List<ComunidadModel> comunidades = [];
+  MunicipioModel? municipioSeleccionado;
+  ComunidadModel? comunidadSeleccionada;
+
   bool cargandoUsuarios = false;
+  bool cargandoUbicacionesProductor = false;
+  String? errorUbicacionesProductor;
   bool cargandoProductores = false;
   bool cargandoTecnicos = false;
 
   bool _registrandoProductor = false;
+
+  bool _dandoDeAlta = false;
 
   String? errorUsuarios;
   String? errorProductores;
@@ -67,6 +85,59 @@ class _ProductoresScreenState extends State<ProductoresScreen> {
     _cargarUsuarios();
     _cargarProductores();
     _cargarTecnicos();
+    _cargarDatosUbicacionProductor();
+  }
+
+  Future<void> _cargarDatosUbicacionProductor() async {
+    if (!mounted) return;
+
+    setState(() {
+      cargandoUbicacionesProductor = true;
+      errorUbicacionesProductor = null;
+    });
+
+    final lc = await ConsultaOffline.modelos<ComunidadModel>('comunidades_offline', ComunidadModel.fromJson);
+    final lm = await ConsultaOffline.modelos<MunicipioModel>('municipios_offline', MunicipioModel.fromJson);
+    if (mounted && (lc.isNotEmpty || lm.isNotEmpty)) setState(() {
+      if (lc.isNotEmpty) comunidades = lc;
+      if (lm.isNotEmpty) municipios = lm;
+      cargandoUbicacionesProductor = false;
+    });
+    try {
+      final resultados = await Future.wait([
+        _apiService.obtenerComunidades(),
+        _apiService.obtenerMunicipiosComunidades(),
+      ]);
+
+      if (!mounted) return;
+
+      setState(() {
+        comunidades = resultados[0] as List<ComunidadModel>;
+        municipios = resultados[1] as List<MunicipioModel>;
+        cargandoUbicacionesProductor = false;
+      });
+    } on ServidorNoDisponibleException catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        cargandoUbicacionesProductor = false;
+        errorUbicacionesProductor = comunidades.isEmpty && municipios.isEmpty ? e.mensaje : null;
+      });
+    } on ErrorServidorException catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        cargandoUbicacionesProductor = false;
+        errorUbicacionesProductor = comunidades.isEmpty && municipios.isEmpty ? e.mensaje : null;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        cargandoUbicacionesProductor = false;
+        errorUbicacionesProductor = comunidades.isEmpty && municipios.isEmpty ? e.toString() : null;
+      });
+    }
   }
 
   @override
@@ -83,6 +154,8 @@ class _ProductoresScreenState extends State<ProductoresScreen> {
     _municipioIdController.dispose();
     _localidadIdController.dispose();
     _ubicacionIdController.dispose();
+    _usernameProductorController.dispose();
+    _passwordProductorController.dispose();
 
     super.dispose();
   }
@@ -145,6 +218,11 @@ class _ProductoresScreenState extends State<ProductoresScreen> {
       errorProductores = null;
     });
 
+    final locales = await ConsultaOffline.leer('productores_offline');
+    if (mounted && locales.isNotEmpty) setState(() {
+      productores = locales.map(ConsultaOffline.normalizar).toList();
+      cargandoProductores = false;
+    });
     try {
       final resultado = await _apiService.obtenerProductores();
 
@@ -168,21 +246,21 @@ class _ProductoresScreenState extends State<ProductoresScreen> {
 
       setState(() {
         cargandoProductores = false;
-        errorProductores = e.mensaje;
+        errorProductores = productores.isEmpty ? e.mensaje : null;
       });
     } on ErrorServidorException catch (e) {
       if (!mounted) return;
 
       setState(() {
         cargandoProductores = false;
-        errorProductores = e.mensaje;
+        errorProductores = productores.isEmpty ? e.mensaje : null;
       });
     } catch (e) {
       if (!mounted) return;
 
       setState(() {
         cargandoProductores = false;
-        errorProductores = e.toString();
+        errorProductores = productores.isEmpty ? e.toString() : null;
       });
     }
   }
@@ -267,230 +345,875 @@ class _ProductoresScreenState extends State<ProductoresScreen> {
   }
 
   void _abrirFormularioRegistroProductor() {
+    _registrandoProductor = false;
+    _dandoDeAlta = false;
     _limpiarFormularioProductor();
 
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (context) {
+      builder: (dialogContext) {
         return Dialog(
-          insetPadding: const EdgeInsets.all(20),
-          child: SingleChildScrollView(child: _formularioRegistroProductor()),
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 20,
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 680, maxHeight: 760),
+            child: _formularioRegistroProductor(dialogContext),
+          ),
         );
       },
     );
   }
 
-  Widget _formularioRegistroProductor() {
+  Widget _formularioRegistroProductor(BuildContext dialogContext) {
     return StatefulBuilder(
       builder: (context, setDialogState) {
         return Container(
-          width: 650,
-          padding: const EdgeInsets.all(28),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: borde),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.08),
+                blurRadius: 28,
+                offset: const Offset(0, 10),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(22),
+            child: Column(
+              children: [
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 24,
+                    vertical: 20,
+                  ),
+                  decoration: const BoxDecoration(color: verdeCultivo),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 46,
+                        height: 46,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.14),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.agriculture_outlined,
+                          color: Colors.white,
+                          size: 24,
+                        ),
+                      ),
+                      const SizedBox(width: 13),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Registrar productor',
+                              style: GoogleFonts.dmSerifDisplay(
+                                fontSize: 24,
+                                color: Colors.white,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              'Registra un nuevo productor en AgroMaiz',
+                              style: GoogleFonts.spaceMono(
+                                fontSize: 8,
+                                color: Colors.white.withOpacity(0.78),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Cerrar',
+                        onPressed: _registrandoProductor
+                            ? null
+                            : () {
+                                Navigator.of(dialogContext).pop();
+                              },
+                        icon: const Icon(Icons.close, color: Colors.white),
+                      ),
+                    ],
+                  ),
+                ),
+
+                Flexible(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(24, 22, 24, 22),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              width: 38,
+                              height: 38,
+                              decoration: BoxDecoration(
+                                color: verdeSuave,
+                                borderRadius: BorderRadius.circular(11),
+                              ),
+                              child: const Icon(
+                                Icons.person_outline,
+                                color: verdeCultivo,
+                                size: 20,
+                              ),
+                            ),
+                            const SizedBox(width: 11),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Datos personales',
+                                  style: GoogleFonts.spaceMono(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                    color: textoPrincipal,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  'Información basica del productor',
+                                  style: GoogleFonts.spaceMono(
+                                    fontSize: 8,
+                                    color: textoSecundario,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+
+                        const SizedBox(height: 18),
+
+                        _campoTextoProductor(
+                          'Nombres',
+                          _nombreProductorController,
+                          requerido: true,
+                        ),
+
+                        const SizedBox(height: 13),
+
+                        LayoutBuilder(
+                          builder: (context, constraints) {
+                            if (constraints.maxWidth < 500) {
+                              return Column(
+                                children: [
+                                  _campoTextoProductor(
+                                    'Apellido paterno',
+                                    _apellidoPaternoProductorController,
+                                    requerido: true,
+                                  ),
+                                  const SizedBox(height: 13),
+                                  _campoTextoProductor(
+                                    'Apellido materno',
+                                    _apellidoMaternoProductorController,
+                                    requerido: true,
+                                  ),
+                                ],
+                              );
+                            }
+
+                            return Row(
+                              children: [
+                                Expanded(
+                                  child: _campoTextoProductor(
+                                    'Apellido paterno',
+                                    _apellidoPaternoProductorController,
+                                    requerido: true,
+                                  ),
+                                ),
+                                const SizedBox(width: 13),
+                                Expanded(
+                                  child: _campoTextoProductor(
+                                    'Apellido materno',
+                                    _apellidoMaternoProductorController,
+                                    requerido: true,
+                                  ),
+                                ),
+                              ],
+                            );
+                          },
+                        ),
+
+                        const SizedBox(height: 13),
+
+                        _campoFechaNacimientoProductor(),
+
+                        const SizedBox(height: 13),
+
+                        LayoutBuilder(
+                          builder: (context, constraints) {
+                            Widget genero = DropdownButtonFormField<String>(
+                              value: _generoProductor,
+                              isExpanded: true,
+                              decoration: const InputDecoration(
+                                labelText: 'Genero',
+                                border: OutlineInputBorder(),
+                              ),
+                              items: const [
+                                DropdownMenuItem(
+                                  value: 'masculino',
+                                  child: Text('Masculino'),
+                                ),
+                                DropdownMenuItem(
+                                  value: 'femenino',
+                                  child: Text('Femenino'),
+                                ),
+                                DropdownMenuItem(
+                                  value: 'otro',
+                                  child: Text('Otro'),
+                                ),
+                              ],
+                              onChanged: _registrandoProductor
+                                  ? null
+                                  : (value) {
+                                      if (value == null) return;
+
+                                      setDialogState(() {
+                                        _generoProductor = value;
+                                      });
+                                    },
+                            );
+
+                            Widget estadoCivil =
+                                DropdownButtonFormField<String>(
+                                  value: _estadoCivilProductor,
+                                  isExpanded: true,
+                                  decoration: const InputDecoration(
+                                    labelText: 'Estado civil',
+                                    border: OutlineInputBorder(),
+                                  ),
+                                  items: const [
+                                    DropdownMenuItem(
+                                      value: 'soltero',
+                                      child: Text('Soltero'),
+                                    ),
+                                    DropdownMenuItem(
+                                      value: 'casado',
+                                      child: Text('Casado'),
+                                    ),
+                                    DropdownMenuItem(
+                                      value: 'divorciado',
+                                      child: Text('Divorciado'),
+                                    ),
+                                    DropdownMenuItem(
+                                      value: 'viudo',
+                                      child: Text('Viudo'),
+                                    ),
+                                    DropdownMenuItem(
+                                      value: 'union_libre',
+                                      child: Text('Unión libre'),
+                                    ),
+                                  ],
+                                  onChanged: _registrandoProductor
+                                      ? null
+                                      : (value) {
+                                          if (value == null) return;
+
+                                          setDialogState(() {
+                                            _estadoCivilProductor = value;
+                                          });
+                                        },
+                                );
+
+                            if (constraints.maxWidth < 500) {
+                              return Column(
+                                children: [
+                                  genero,
+                                  const SizedBox(height: 13),
+                                  estadoCivil,
+                                ],
+                              );
+                            }
+
+                            return Row(
+                              children: [
+                                Expanded(child: genero),
+                                const SizedBox(width: 13),
+                                Expanded(child: estadoCivil),
+                              ],
+                            );
+                          },
+                        ),
+
+                        const SizedBox(height: 13),
+
+                        LayoutBuilder(
+                          builder: (context, constraints) {
+                            final experiencia = _campoTextoProductor(
+                              'Años de experiencia',
+                              _aniosExperienciaProductorController,
+                              requerido: true,
+                              teclado: TextInputType.number,
+                            );
+
+                            final telefono = _campoTextoProductor(
+                              'Telefono',
+                              _telefonoProductorController,
+                              requerido: true,
+                              teclado: TextInputType.phone,
+                            );
+
+                            if (constraints.maxWidth < 500) {
+                              return Column(
+                                children: [
+                                  experiencia,
+                                  const SizedBox(height: 13),
+                                  telefono,
+                                ],
+                              );
+                            }
+
+                            return Row(
+                              children: [
+                                Expanded(child: experiencia),
+                                const SizedBox(width: 13),
+                                Expanded(child: telefono),
+                              ],
+                            );
+                          },
+                        ),
+
+                        const SizedBox(height: 13),
+
+                        _campoTextoProductor(
+                          'Correo electronico',
+                          _correoProductorController,
+                          requerido: true,
+                          teclado: TextInputType.emailAddress,
+                        ),
+
+                        const SizedBox(height: 13),
+
+                        _campoTextoProductor(
+                          'Usuario',
+                          _usernameProductorController,
+                          requerido: true,
+                          teclado: TextInputType.text,
+                        ),
+
+                        const SizedBox(height: 13),
+
+                        _campoTextoProductor(
+                          'Contraseña',
+                          _passwordProductorController,
+                          requerido: true,
+                          teclado: TextInputType.visiblePassword,
+                          obscureText: true,
+                        ),
+
+                        const SizedBox(height: 20),
+
+                        Text(
+                          'Ubicación del productor',
+                          style: GoogleFonts.spaceMono(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: textoPrincipal,
+                          ),
+                        ),
+
+                        const SizedBox(height: 5),
+
+                        Text(
+                          'Selecciona primero el municipio y después la comunidad correspondiente.',
+                          style: GoogleFonts.spaceMono(
+                            fontSize: 8,
+                            color: textoSecundario,
+                            height: 1.45,
+                          ),
+                        ),
+
+                        const SizedBox(height: 13),
+
+                        DropdownButtonFormField<MunicipioModel>(
+                          value: municipioSeleccionado,
+                          isExpanded: true,
+                          decoration: InputDecoration(
+                            labelText: 'Municipio *',
+                            border: const OutlineInputBorder(),
+                            prefixIcon: const Icon(Icons.location_city_outlined),
+                            hintText: cargandoUbicacionesProductor
+                                ? 'Cargando municipios...'
+                                : municipios.isEmpty
+                                ? 'No hay municipios disponibles'
+                                : 'Selecciona un municipio',
+                          ),
+                          items: municipios
+                              .map(
+                                (municipio) =>
+                                    DropdownMenuItem<MunicipioModel>(
+                                      value: municipio,
+                                      child: Text(
+                                        municipio.nombre,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                              )
+                              .toList(),
+                          onChanged: _registrandoProductor ||
+                                  cargandoUbicacionesProductor ||
+                                  municipios.isEmpty
+                              ? null
+                              : (value) {
+                                  setDialogState(() {
+                                    municipioSeleccionado = value;
+
+                                    if (comunidadSeleccionada != null &&
+                                        (value == null ||
+                                            comunidadSeleccionada!
+                                                    .municipioId !=
+                                                value.id)) {
+                                      comunidadSeleccionada = null;
+                                    }
+                                  });
+                                },
+                        ),
+
+                        const SizedBox(height: 13),
+
+                        DropdownButtonFormField<ComunidadModel>(
+                          value: comunidadSeleccionada,
+                          isExpanded: true,
+                          decoration: InputDecoration(
+                            labelText: 'Comunidad *',
+                            border: const OutlineInputBorder(),
+                            prefixIcon: const Icon(Icons.groups_outlined),
+                            hintText: municipioSeleccionado == null
+                                ? 'Selecciona primero un municipio'
+                                : 'Selecciona una comunidad',
+                          ),
+                          items: comunidades
+                              .where(
+                                (comunidad) =>
+                                    comunidad.id != null &&
+                                    comunidad.activo &&
+                                    municipioSeleccionado != null &&
+                                    comunidad.municipioId ==
+                                        municipioSeleccionado!.id,
+                              )
+                              .map(
+                                (comunidad) =>
+                                    DropdownMenuItem<ComunidadModel>(
+                                      value: comunidad,
+                                      child: Text(
+                                        comunidad.nombre,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                              )
+                              .toList(),
+                          onChanged: _registrandoProductor ||
+                                  cargandoUbicacionesProductor ||
+                                  municipioSeleccionado == null
+                              ? null
+                              : (value) {
+                                  setDialogState(() {
+                                    comunidadSeleccionada = value;
+                                  });
+                                },
+                        ),
+
+                        if (errorUbicacionesProductor != null) ...[
+                          const SizedBox(height: 7),
+                          Text(
+                            'No se pudieron cargar municipios y comunidades.',
+                            style: GoogleFonts.spaceMono(
+                              fontSize: 8,
+                              color: Colors.red.shade700,
+                            ),
+                          ),
+                        ],
+
+                        const SizedBox(height: 24),
+
+                        LayoutBuilder(
+                          builder: (context, constraints) {
+                            final cancelar = OutlinedButton(
+                              onPressed: _registrandoProductor
+                                  ? null
+                                  : () {
+                                      Navigator.of(dialogContext).pop();
+                                    },
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: const Size(0, 48),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(11),
+                                ),
+                              ),
+                              child: const Text('Cancelar'),
+                            );
+
+                            final registrar = ElevatedButton.icon(
+                              onPressed: _registrandoProductor
+                                  ? null
+                                  : () async {
+                                      await _registrarProductor(setDialogState);
+                                    },
+                              icon: _registrandoProductor
+                                  ? const SizedBox(
+                                      width: 17,
+                                      height: 17,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                  : const Icon(
+                                      Icons.person_add_alt_1,
+                                      size: 18,
+                                    ),
+                              label: Text(
+                                _registrandoProductor
+                                    ? 'Registrando...'
+                                    : 'Registrar productor',
+                              ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: verdeCultivo,
+                                foregroundColor: Colors.white,
+                                minimumSize: const Size(0, 48),
+                                elevation: 0,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(11),
+                                ),
+                              ),
+                            );
+
+                            if (constraints.maxWidth < 430) {
+                              return Column(
+                                children: [
+                                  SizedBox(
+                                    width: double.infinity,
+                                    child: cancelar,
+                                  ),
+                                  const SizedBox(height: 10),
+                                  SizedBox(
+                                    width: double.infinity,
+                                    child: registrar,
+                                  ),
+                                ],
+                              );
+                            }
+
+                            return Row(
+                              children: [
+                                Expanded(child: cancelar),
+                                const SizedBox(width: 12),
+                                Expanded(child: registrar),
+                              ],
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _abrirFormularioAltaProductor(Map<String, dynamic> usuario) {
+    _registrandoProductor = false;
+    _dandoDeAlta = false;
+    _limpiarFormularioProductor();
+
+    final userId = usuario['id']?.toString();
+
+    if (userId == null || userId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('El usuario no tiene un ID valido.')),
+      );
+      return;
+    }
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        return Dialog(
+          insetPadding: const EdgeInsets.all(16),
+          child: SingleChildScrollView(
+            child: _formularioAltaProductor(dialogContext, userId, usuario),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _formularioAltaProductor(
+    BuildContext dialogContext,
+    String userId,
+    Map<String, dynamic> usuario,
+  ) {
+    return StatefulBuilder(
+      builder: (context, setDialogState) {
+        final nombreUsuario = usuario['nombre_completo']?.toString().trim();
+
+        final username = usuario['username']?.toString().trim();
+
+        return Container(
+          padding: const EdgeInsets.all(20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Registrar productor',
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+              Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: const BoxDecoration(
+                      color: verdeSuave,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.agriculture_outlined,
+                      color: verdeCultivo,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'Dar de alta como productor',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.dmSerifDisplay(
+                        fontSize: 23,
+                        color: textoPrincipal,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 6),
-              const Text(
-                'Completa la informacion del nuevo productor.',
-                style: TextStyle(color: Colors.grey),
+
+              const SizedBox(height: 20),
+
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: verdeSuave,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: borde),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Usuario seleccionado',
+                      style: GoogleFonts.spaceMono(
+                        fontSize: 9,
+                        fontWeight: FontWeight.bold,
+                        color: textoSecundario,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      nombreUsuario?.isNotEmpty == true
+                          ? nombreUsuario!
+                          : username?.isNotEmpty == true
+                          ? username!
+                          : 'Usuario',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.spaceMono(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: textoPrincipal,
+                      ),
+                    ),
+                    if (username?.isNotEmpty == true) ...[
+                      const SizedBox(height: 5),
+                      Text(
+                        'Usuario: $username',
+                        style: GoogleFonts.spaceMono(
+                          fontSize: 9,
+                          color: textoSecundario,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ),
-              const SizedBox(height: 24),
-              const Text(
-                'Datos personales',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+
+              const SizedBox(height: 22),
+
+              Text(
+                'Datos del productor',
+                style: GoogleFonts.spaceMono(
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  color: textoPrincipal,
+                ),
               ),
-              const SizedBox(height: 16),
-              _campoTextoProductor(
-                'Nombres',
-                _nombreProductorController,
-                requerido: true,
-              ),
+
               const SizedBox(height: 14),
+
               _campoTextoProductor(
                 'Apellido paterno',
                 _apellidoPaternoProductorController,
                 requerido: true,
               ),
-              const SizedBox(height: 14),
+
+              const SizedBox(height: 12),
+
               _campoTextoProductor(
                 'Apellido materno',
                 _apellidoMaternoProductorController,
                 requerido: true,
               ),
-              const SizedBox(height: 14),
-              _campoTextoProductor(
-                'Fecha de nacimiento',
-                _fechaNacimientoProductorController,
-                requerido: true,
-                hint: 'AAAA-MM-DD',
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: DropdownButtonFormField<String>(
-                      value: _generoProductor,
-                      decoration: const InputDecoration(
-                        labelText: 'Genero',
-                        border: OutlineInputBorder(),
-                      ),
-                      items: const [
-                        DropdownMenuItem(
-                          value: 'masculino',
-                          child: Text('Masculino'),
-                        ),
-                        DropdownMenuItem(
-                          value: 'femenino',
-                          child: Text('Femenino'),
-                        ),
-                        DropdownMenuItem(value: 'otro', child: Text('Otro')),
-                      ],
-                      onChanged: _registrandoProductor
-                          ? null
-                          : (value) {
-                              if (value == null) return;
 
-                              setDialogState(() {
-                                _generoProductor = value;
-                              });
-                            },
-                    ),
+              const SizedBox(height: 12),
+
+              _campoFechaNacimientoProductor(),
+
+              const SizedBox(height: 12),
+
+              DropdownButtonFormField<String>(
+                value: _generoProductor.isEmpty ? null : _generoProductor,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Genero *',
+                  border: OutlineInputBorder(),
+                ),
+                items: const [
+                  DropdownMenuItem(
+                    value: 'masculino',
+                    child: Text('Masculino'),
                   ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: DropdownButtonFormField<String>(
-                      value: _estadoCivilProductor,
-                      decoration: const InputDecoration(
-                        labelText: 'Estado civil',
-                        border: OutlineInputBorder(),
-                      ),
-                      items: const [
-                        DropdownMenuItem(
-                          value: 'soltero',
-                          child: Text('Soltero'),
-                        ),
-                        DropdownMenuItem(
-                          value: 'casado',
-                          child: Text('Casado'),
-                        ),
-                        DropdownMenuItem(
-                          value: 'divorciado',
-                          child: Text('Divorciado'),
-                        ),
-                        DropdownMenuItem(value: 'viudo', child: Text('Viudo')),
-                        DropdownMenuItem(
-                          value: 'union_libre',
-                          child: Text('Union libre'),
-                        ),
-                      ],
-                      onChanged: _registrandoProductor
-                          ? null
-                          : (value) {
-                              if (value == null) return;
+                  DropdownMenuItem(value: 'femenino', child: Text('Femenino')),
+                  DropdownMenuItem(value: 'otro', child: Text('Otro')),
+                ],
+                onChanged: _dandoDeAlta
+                    ? null
+                    : (value) {
+                        setDialogState(() {
+                          _generoProductor = value ?? '';
+                        });
+                      },
+              ),
 
-                              setDialogState(() {
-                                _estadoCivilProductor = value;
-                              });
-                            },
-                    ),
+              const SizedBox(height: 12),
+
+              DropdownButtonFormField<String>(
+                value: _estadoCivilProductor.isEmpty
+                    ? null
+                    : _estadoCivilProductor,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Estado civil *',
+                  border: OutlineInputBorder(),
+                ),
+                items: const [
+                  DropdownMenuItem(value: 'soltero', child: Text('Soltero/a')),
+                  DropdownMenuItem(value: 'casado', child: Text('Casado/a')),
+                  DropdownMenuItem(
+                    value: 'divorciado',
+                    child: Text('Divorciado/a'),
+                  ),
+                  DropdownMenuItem(value: 'viudo', child: Text('Viudo/a')),
+                  DropdownMenuItem(
+                    value: 'concubinato',
+                    child: Text('Concubinato'),
                   ),
                 ],
+                onChanged: _dandoDeAlta
+                    ? null
+                    : (value) {
+                        setDialogState(() {
+                          _estadoCivilProductor = value ?? '';
+                        });
+                      },
               ),
-              const SizedBox(height: 14),
+
+              const SizedBox(height: 12),
+
               _campoTextoProductor(
-                'Años de experiencia',
+                'Anios de experiencia',
                 _aniosExperienciaProductorController,
                 requerido: true,
                 teclado: TextInputType.number,
               ),
-              const SizedBox(height: 14),
+
+              const SizedBox(height: 12),
+
               _campoTextoProductor(
                 'Telefono',
                 _telefonoProductorController,
                 requerido: true,
                 teclado: TextInputType.phone,
               ),
-              const SizedBox(height: 14),
-              _campoTextoProductor(
-                'Correo electronico',
-                _correoProductorController,
-                requerido: true,
-                teclado: TextInputType.emailAddress,
-              ),
-              const SizedBox(height: 28),
-              const Text(
-                'Informacion del productor',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-              ),
+
               const SizedBox(height: 16),
-              _campoTextoProductor(
-                'Tipo de productor ID',
-                _tipoProductorIdController,
-                requerido: true,
-                teclado: TextInputType.number,
+
+              Text(
+                'Comunidad, localidad y ubicacion se enviaran como valores nulos.',
+                style: GoogleFonts.spaceMono(
+                  fontSize: 8,
+                  color: textoSecundario,
+                  height: 1.5,
+                ),
               ),
-              const SizedBox(height: 14),
-              _campoTextoProductor(
-                'Municipio ID',
-                _municipioIdController,
-                requerido: true,
-                teclado: TextInputType.number,
-              ),
-              const SizedBox(height: 14),
-              _campoTextoProductor(
-                'Comunidad ID',
-                _comunidadIdController,
-                hint: 'Opcional',
-              ),
-              const SizedBox(height: 14),
-              _campoTextoProductor(
-                'Localidad ID',
-                _localidadIdController,
-                hint: 'Opcional',
-              ),
-              const SizedBox(height: 14),
-              _campoTextoProductor(
-                'Ubicacion ID',
-                _ubicacionIdController,
-                hint: 'Opcional',
-              ),
-              const SizedBox(height: 28),
+
+              const SizedBox(height: 20),
+
               Row(
                 children: [
                   Expanded(
                     child: OutlinedButton(
-                      onPressed: _registrandoProductor
+                      onPressed: _dandoDeAlta
                           ? null
                           : () {
-                              Navigator.pop(context);
+                              Navigator.of(dialogContext).pop();
                             },
                       child: const Text('Cancelar'),
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: ElevatedButton.icon(
-                      onPressed: _registrandoProductor
+                      onPressed: _dandoDeAlta
                           ? null
                           : () async {
-                              await _registrarProductor(setDialogState);
+                              await _darDeAltaProductor(
+                                dialogContext,
+                                setDialogState,
+                                userId,
+                              );
                             },
-                      icon: _registrandoProductor
+                      icon: _dandoDeAlta
                           ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
+                              width: 17,
+                              height: 17,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
                             )
-                          : const Icon(Icons.person_add_alt_1),
+                          : const Icon(Icons.person_add_alt_1, size: 18),
                       label: Text(
-                        _registrandoProductor
-                            ? 'Registrando...'
-                            : 'Registrar',
+                        _dandoDeAlta ? 'Guardando...' : 'Dar de alta',
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: verdeCultivo,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(11),
+                        ),
                       ),
                     ),
                   ),
@@ -503,16 +1226,218 @@ class _ProductoresScreenState extends State<ProductoresScreen> {
     );
   }
 
+  Future<void> _darDeAltaProductor(
+    BuildContext dialogContext,
+    StateSetter setDialogState,
+    String userId,
+  ) async {
+    final apellidoPaterno = _apellidoPaternoProductorController.text.trim();
+
+    final apellidoMaterno = _apellidoMaternoProductorController.text.trim();
+
+    final fechaNacimiento = _fechaNacimientoProductorController.text.trim();
+
+    final experiencia = _aniosExperienciaProductorController.text.trim();
+
+    final telefono = _telefonoProductorController.text.trim();
+
+    if (apellidoPaterno.isEmpty ||
+        apellidoMaterno.isEmpty ||
+        fechaNacimiento.isEmpty ||
+        experiencia.isEmpty ||
+        telefono.isEmpty ||
+        _generoProductor.isEmpty ||
+        _estadoCivilProductor.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Completa todos los campos obligatorios.'),
+        ),
+      );
+      return;
+    }
+
+    final aniosExperiencia = int.tryParse(experiencia);
+
+    if (aniosExperiencia == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Los campos numericos no tienen un valor valido.'),
+        ),
+      );
+      return;
+    }
+
+    if (!_esFechaNacimientoValida(fechaNacimiento)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Selecciona una fecha de nacimiento valida.'),
+        ),
+      );
+      return;
+    }
+
+    setDialogState(() {
+      _dandoDeAlta = true;
+    });
+
+    try {
+      final datos = {
+        'apellido_paterno': apellidoPaterno,
+        'apellido_materno': apellidoMaterno,
+        'fecha_nacimiento': fechaNacimiento,
+        'genero': _generoProductor,
+        'estado_civil': _estadoCivilProductor,
+        'anios_experiencia': aniosExperiencia,
+        'telefono': telefono,
+        'tipo_productor_id': tipoProductorIdFijo,
+        'comunidad_id': null,
+        'municipio_id': null,
+        'localidad_id': null,
+        'ubicacion_id': null,
+      };
+
+      print('========== DAR DE ALTA PRODUCTOR ==========');
+      print('USER ID: $userId');
+      print('DATOS: $datos');
+
+      await _apiService.darDeAltaProductor(userId, datos);
+
+      if (!mounted) return;
+
+      Navigator.of(dialogContext).pop();
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Usuario dado de alta como productor correctamente.'),
+        ),
+      );
+
+      await _cargarUsuarios();
+      await _cargarProductores();
+    } on ServidorNoDisponibleException catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.mensaje)));
+    } on ErrorServidorException catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.mensaje)));
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Error al dar de alta: $e')));
+    } finally {
+      if (mounted) {
+        setDialogState(() {
+          _dandoDeAlta = false;
+        });
+      }
+    }
+  }
+
+  bool _esFechaNacimientoValida(String fecha) {
+    final formato = RegExp(r'^\d{4}-\d{2}-\d{2}$');
+
+    if (!formato.hasMatch(fecha)) {
+      return false;
+    }
+
+    final partes = fecha.split('-');
+    final anio = int.tryParse(partes[0]);
+    final mes = int.tryParse(partes[1]);
+    final dia = int.tryParse(partes[2]);
+
+    if (anio == null || mes == null || dia == null) {
+      return false;
+    }
+
+    final fechaParseada = DateTime.tryParse(fecha);
+
+    if (fechaParseada == null) {
+      return false;
+    }
+
+    return fechaParseada.year == anio &&
+        fechaParseada.month == mes &&
+        fechaParseada.day == dia;
+  }
+
+  Future<void> _seleccionarFechaNacimiento(BuildContext context) async {
+    DateTime? fechaInicial;
+    final fechaActual = DateTime.tryParse(
+      _fechaNacimientoProductorController.text.trim(),
+    );
+
+    if (fechaActual != null &&
+        fechaActual.year >= 1900 &&
+        !fechaActual.isAfter(DateTime.now())) {
+      fechaInicial = fechaActual;
+    }
+
+    final fecha = await showDatePicker(
+      context: context,
+      initialDate: fechaInicial ?? DateTime(2000, 1, 1),
+      firstDate: DateTime(1900),
+      lastDate: DateTime.now(),
+      helpText: 'Selecciona la fecha de nacimiento',
+      cancelText: 'Cancelar',
+      confirmText: 'Aceptar',
+    );
+
+    if (fecha == null) return;
+
+    final mes = fecha.month.toString().padLeft(2, '0');
+    final dia = fecha.day.toString().padLeft(2, '0');
+
+    _fechaNacimientoProductorController.text =
+        '${fecha.year}-$mes-$dia';
+  }
+
+  Widget _campoFechaNacimientoProductor() {
+    return TextFormField(
+      controller: _fechaNacimientoProductorController,
+      readOnly: true,
+      enabled: !_registrandoProductor && !_dandoDeAlta,
+      onTap: () => _seleccionarFechaNacimiento(context),
+      decoration: const InputDecoration(
+        labelText: 'Fecha de nacimiento *',
+        hintText: 'Selecciona una fecha',
+        border: OutlineInputBorder(),
+        suffixIcon: Icon(Icons.calendar_today_outlined),
+      ),
+      validator: (value) {
+        if (value == null || value.trim().isEmpty) {
+          return 'Este campo es obligatorio';
+        }
+
+        if (!_esFechaNacimientoValida(value.trim())) {
+          return 'Selecciona una fecha valida';
+        }
+
+        return null;
+      },
+    );
+  }
+
   Widget _campoTextoProductor(
     String label,
     TextEditingController controller, {
     bool requerido = false,
     String? hint,
     TextInputType? teclado,
+    bool obscureText = false,
   }) {
     return TextFormField(
       controller: controller,
       keyboardType: teclado,
+      obscureText: obscureText,
+      enabled: !_registrandoProductor && !_dandoDeAlta,
       decoration: InputDecoration(
         labelText: requerido ? '$label *' : label,
         hintText: hint,
@@ -532,14 +1457,22 @@ class _ProductoresScreenState extends State<ProductoresScreen> {
 
   Future<void> _registrarProductor(StateSetter setDialogState) async {
     final nombres = _nombreProductorController.text.trim();
+
     final apellidoPaterno = _apellidoPaternoProductorController.text.trim();
+
     final apellidoMaterno = _apellidoMaternoProductorController.text.trim();
+
     final fechaNacimiento = _fechaNacimientoProductorController.text.trim();
+
     final experiencia = _aniosExperienciaProductorController.text.trim();
+
     final telefono = _telefonoProductorController.text.trim();
+
     final correo = _correoProductorController.text.trim();
-    final tipoProductor = _tipoProductorIdController.text.trim();
-    final municipio = _municipioIdController.text.trim();
+
+    final username = _usernameProductorController.text.trim();
+
+    final password = _passwordProductorController.text;
 
     if (nombres.isEmpty ||
         apellidoPaterno.isEmpty ||
@@ -548,8 +1481,14 @@ class _ProductoresScreenState extends State<ProductoresScreen> {
         experiencia.isEmpty ||
         telefono.isEmpty ||
         correo.isEmpty ||
-        tipoProductor.isEmpty ||
-        municipio.isEmpty) {
+        username.isEmpty ||
+        password.isEmpty ||
+        _generoProductor.isEmpty ||
+        _estadoCivilProductor.isEmpty ||
+        municipioSeleccionado == null ||
+        comunidadSeleccionada == null ||
+        comunidadSeleccionada!.id == null ||
+        comunidadSeleccionada!.id!.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Completa todos los campos obligatorios.'),
@@ -559,15 +1498,20 @@ class _ProductoresScreenState extends State<ProductoresScreen> {
     }
 
     final aniosExperiencia = int.tryParse(experiencia);
-    final tipoProductorId = int.tryParse(tipoProductor);
-    final municipioId = int.tryParse(municipio);
 
-    if (aniosExperiencia == null ||
-        tipoProductorId == null ||
-        municipioId == null) {
+    if (aniosExperiencia == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Los campos numericos no tienen un valor valido.'),
+          content: Text('Los años de experiencia deben ser un número válido.'),
+        ),
+      );
+      return;
+    }
+
+    if (!_esFechaNacimientoValida(fechaNacimiento)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Selecciona una fecha de nacimiento valida.'),
         ),
       );
       return;
@@ -588,27 +1532,25 @@ class _ProductoresScreenState extends State<ProductoresScreen> {
         aniosExperiencia: aniosExperiencia,
         telefono: telefono,
         correoElectronico: correo,
-        tipoProductorId: tipoProductorId,
-        comunidadId: _comunidadIdController.text.trim().isEmpty
-            ? null
-            : _comunidadIdController.text.trim(),
-        municipioId: municipioId,
-        localidadId: _localidadIdController.text.trim().isEmpty
-            ? null
-            : int.tryParse(_localidadIdController.text.trim()),
-        ubicacionId: _ubicacionIdController.text.trim().isEmpty
-            ? null
-            : _ubicacionIdController.text.trim(),
+        tipoProductorId: tipoProductorIdFijo,
+        comunidadId: comunidadSeleccionada!.id!,
+        municipioId: municipioSeleccionado!.id,
+        localidadId: localidadIdFija,
+        ubicacionId: null,
         userId: null,
-        username: null,
-        password: null,
+        username: username,
+        password: password,
       );
+
+      print('========== JSON PRODUCTOR ==========');
+      print(jsonEncode(productor.toJson()));
+      print('====================================');
 
       await _apiService.crearProductor(productor);
 
       if (!mounted) return;
 
-      Navigator.pop(context);
+      Navigator.of(context).pop();
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Productor registrado correctamente.')),
@@ -655,6 +1597,9 @@ class _ProductoresScreenState extends State<ProductoresScreen> {
     _municipioIdController.clear();
     _localidadIdController.clear();
     _ubicacionIdController.clear();
+
+    municipioSeleccionado = null;
+    comunidadSeleccionada = null;
 
     _generoProductor = 'masculino';
     _estadoCivilProductor = 'soltero';
@@ -730,6 +1675,33 @@ class _ProductoresScreenState extends State<ProductoresScreen> {
             const SizedBox(height: 10),
             _datoTarjeta(Icons.email_outlined, correo),
             const SizedBox(height: 16),
+            const SizedBox(height: 16),
+
+            SizedBox(
+              width: double.infinity,
+              height: 44,
+              child: ElevatedButton.icon(
+                onPressed: () {
+                  _abrirFormularioAltaProductor(usuario);
+                },
+                icon: const Icon(Icons.person_add_alt_1, size: 18),
+                label: Text(
+                  'Dar de alta',
+                  style: GoogleFonts.spaceMono(
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: verdeCultivo,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                ),
+              ),
+            ),
           ],
         ),
       ),
@@ -933,8 +1905,6 @@ class _ProductoresScreenState extends State<ProductoresScreen> {
   }
 
   Widget _selectorTablas() {
-    
-
     return Container(
       padding: const EdgeInsets.all(5),
       decoration: BoxDecoration(
@@ -1159,15 +2129,14 @@ class _ProductoresScreenState extends State<ProductoresScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              
-                _selectorTablas(),
-                const SizedBox(height: 20),
-              
+
+              _selectorTablas(),
+              const SizedBox(height: 20),
+
               if (_paginaActual == 0)
                 _contenidoUsuarios()
               else
                 _contenidoProductores(),
-                
             ],
           ),
         ),

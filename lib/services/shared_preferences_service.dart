@@ -20,14 +20,12 @@ class SharedPreferencesService {
       return null;
     }
 
-    // Obtener fecha de expiración
     final expiracion = _obtenerExpiracionDesdeToken(token);
 
     if (expiracion == null) {
       return token;
     }
 
-    // Token expirado
     if (!DateTime.now().isBefore(expiracion)) {
       print('TOKEN EXPIRADO. Eliminando token local.');
 
@@ -36,7 +34,6 @@ class SharedPreferencesService {
       return null;
     }
 
-    // Token vigente
     return token;
   }
 

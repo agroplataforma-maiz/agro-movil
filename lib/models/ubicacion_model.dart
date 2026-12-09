@@ -1,67 +1,103 @@
 class UbicacionModel {
-  final int? id;
-  final String parcelaId;
-  final String? ubicacionId;
-  final int orden;
+  final String id;
+  final String nombre;
+  final String tipoUbicacion;
+  final String? descripcion;
   final double latitud;
   final double longitud;
   final double? altitudM;
+  final String? altitudFuente;
   final double? precisionGps;
-  final String? tipoUbicacion;
-  final String? descripcion;
-  final String fechaCaptura;
-  final int sincronizado;
+  final int? municipioId;
+  final String sistemaReferencia;
+  final int? fuenteCapturaId;
+  final List<dynamic>? tags;
+  final bool activo;
+  final String? creadoEn;
+  final String? actualizadoEn;
+  final String? geom;
 
   UbicacionModel({
-    this.id,
-    required this.parcelaId,
-    this.ubicacionId,
-    required this.orden,
+    required this.id,
+    required this.nombre,
+    required this.tipoUbicacion,
+    this.descripcion,
     required this.latitud,
     required this.longitud,
     this.altitudM,
+    this.altitudFuente,
     this.precisionGps,
-    this.tipoUbicacion,
-    this.descripcion,
-    required this.fechaCaptura,
-    this.sincronizado = 0,
+    this.municipioId,
+    required this.sistemaReferencia,
+    this.fuenteCapturaId,
+    this.tags,
+    required this.activo,
+    this.creadoEn,
+    this.actualizadoEn,
+    this.geom,
   });
 
-  Map<String, dynamic> toMap() {
-    return {
-      'id': id,
-      'parcela_id': parcelaId,
-      'ubicacion_id': ubicacionId,
-      'orden': orden,
-      'latitud': latitud,
-      'longitud': longitud,
-      'altitud_m': altitudM,
-      'precision_gps': precisionGps,
-      'tipo_ubicacion': tipoUbicacion,
-      'descripcion': descripcion,
-      'fecha_captura': fechaCaptura,
-      'sincronizado': sincronizado,
-    };
+  factory UbicacionModel.fromJson(Map<String, dynamic> json) {
+    return UbicacionModel(
+      id: json['id']?.toString() ?? '',
+      nombre: json['nombre']?.toString() ?? '',
+      tipoUbicacion: json['tipo_ubicacion']?.toString() ?? '',
+      descripcion: json['descripcion']?.toString(),
+
+      latitud: _toDouble(json['latitud']) ?? 0.0,
+      longitud: _toDouble(json['longitud']) ?? 0.0,
+
+      altitudM: _toDouble(json['altitud_m']),
+
+      altitudFuente: json['altitud_fuente']?.toString(),
+
+      precisionGps: _toDouble(json['precision_gps']),
+
+      municipioId: _toInt(json['municipio_id']),
+
+      sistemaReferencia: json['sistema_referencia']?.toString() ?? 'WGS84',
+
+      fuenteCapturaId: _toInt(json['fuente_captura_id']),
+
+      tags: json['tags'] is List ? List<dynamic>.from(json['tags']) : null,
+
+      activo: json['activo'] == true,
+
+      creadoEn: json['creado_en']?.toString(),
+      actualizadoEn: json['actualizado_en']?.toString(),
+      geom: json['geom']?.toString(),
+    );
   }
 
-  factory UbicacionModel.fromMap(
-    Map<String, dynamic> map,
-  ) {
-    return UbicacionModel(
-      id: map['id'],
-      parcelaId: map['parcela_id'],
-      ubicacionId: map['ubicacion_id'],
-      orden: map['orden'],
-      latitud: (map['latitud'] as num).toDouble(),
-      longitud: (map['longitud'] as num).toDouble(),
-      altitudM:
-          (map['altitud_m'] as num?)?.toDouble(),
-      precisionGps:
-          (map['precision_gps'] as num?)?.toDouble(),
-      tipoUbicacion: map['tipo_ubicacion'],
-      descripcion: map['descripcion'],
-      fechaCaptura: map['fecha_captura'],
-      sincronizado: map['sincronizado'] ?? 0,
-    );
+  static double? _toDouble(dynamic value) {
+    if (value == null) return null;
+
+    if (value is num) {
+      return value.toDouble();
+    }
+
+    if (value is String) {
+      return double.tryParse(value);
+    }
+
+    return null;
+  }
+
+  static int? _toInt(dynamic value) {
+    if (value == null) return null;
+
+    if (value is int) {
+      return value;
+    }
+
+    if (value is num) {
+      return value.toInt();
+    }
+
+    if (value is String) {
+      return int.tryParse(value);
+    }
+
+    return null;
   }
 }

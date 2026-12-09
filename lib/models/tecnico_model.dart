@@ -34,12 +34,9 @@ class Tecnico {
       username: json['username']?.toString() ?? '',
       email: json['email']?.toString() ?? '',
       password: '',
-      nombreCompleto:
-          json['nombre_completo']?.toString() ?? '',
-      institucion:
-          json['institucion']?.toString() ?? '',
-      especialidad:
-          json['especialidad']?.toString() ?? '',
+      nombreCompleto: json['nombre_completo']?.toString() ?? '',
+      institucion: json['institucion']?.toString() ?? '',
+      especialidad: json['especialidad']?.toString() ?? '',
       notas: json['notas']?.toString() ?? '',
     );
   }

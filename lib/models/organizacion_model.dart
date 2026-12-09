@@ -21,9 +21,6 @@ class Organizacion {
   }
 
   Map<String, dynamic> toJson() {
-    return {
-      'nombre': nombre,
-      'descripcion': descripcion,
-    };
+    return {'nombre': nombre, 'descripcion': descripcion};
   }
 }

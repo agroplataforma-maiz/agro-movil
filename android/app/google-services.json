@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "157564673476",
+    "project_id": "agromaiz-30836",
+    "storage_bucket": "agromaiz-30836.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:157564673476:android:f0a4f7d2278a9adfd35891",
+        "android_client_info": {
+          "package_name": "com.example.agromaiz"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB9G-2m9yn4o_6JSaLX5vuJ91foiS_efe8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -33,7 +33,9 @@ class ParcelaModel {
     return ParcelaModel(
       id: json['id'].toString(),
       nombre: json['nombre'],
-      superficieHa: json['superficie_ha'] != null ? double.tryParse(json['superficie_ha'].toString()) : null,
+      superficieHa: json['superficie_ha'] != null
+          ? double.tryParse(json['superficie_ha'].toString())
+          : null,
       sistemaManejoId: json['sistema_manejo_id'],
       tenencia: json['tenencia'],
       topografia: json['topografia'],
@@ -69,7 +71,9 @@ class ParcelaModel {
     return ParcelaModel(
       id: map['id'],
       nombre: map['nombre'],
-      superficieHa: map['superficie_ha'] != null ? double.tryParse(map['superficie_ha'].toString()) : null,
+      superficieHa: map['superficie_ha'] != null
+          ? double.tryParse(map['superficie_ha'].toString())
+          : null,
       sistemaManejoId: map['sistema_manejo_id'],
       tenencia: map['tenencia'],
       topografia: map['topografia'],

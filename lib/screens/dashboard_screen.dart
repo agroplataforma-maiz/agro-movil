@@ -1,14 +1,24 @@
-import 'package:agromaiz/models/usuario_model.dart';
-import 'package:agromaiz/screens/Mapa_screen.dart';
-import 'package:agromaiz/screens/datos_screen.dart';
-import 'package:agromaiz/screens/login_screen.dart';
-import 'package:agromaiz/screens/tecnicos_screen.dart';
-import 'package:agromaiz/screens/usuarios_screen.dart';
-import 'package:agromaiz/screens/organizacion_screen.dart';
+import 'package:Agromaiz/models/usuario_model.dart';
+import 'package:Agromaiz/screens/Mapa_screen.dart';
+import 'package:Agromaiz/screens/caracterizacion_fenotipica_screen.dart';
+import 'package:Agromaiz/screens/comunidades_screen.dart';
+import 'package:Agromaiz/screens/consentimiento_screen.dart';
+import 'package:Agromaiz/screens/crear_parcela_screen.dart';
+import 'package:Agromaiz/screens/datos_screen.dart';
+import 'package:Agromaiz/screens/fenotipico_screen.dart';
+import 'package:Agromaiz/screens/login_screen.dart';
+import 'package:Agromaiz/screens/miperfil_screen.dart';
+import 'package:Agromaiz/screens/germoplasma_screen.dart';
+import 'package:Agromaiz/screens/sociocultural_screen.dart';
+import 'package:Agromaiz/screens/tecnicos_screen.dart';
+import 'package:Agromaiz/screens/usuarios_screen.dart';
+import 'package:Agromaiz/screens/organizacion_screen.dart';
 import 'package:flutter/material.dart';
-import 'package:agromaiz/screens/home_screen.dart';
-import 'package:agromaiz/screens/productores_screen.dart';
+import 'package:Agromaiz/screens/home_screen.dart';
+import 'package:Agromaiz/screens/productores_screen.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:Agromaiz/controllers/theme_controller.dart';
+import 'package:Agromaiz/services/connectivity_service.dart';
 
 enum ModoAcceso { online, offlineSinToken }
 
@@ -36,14 +46,22 @@ class _MenuItem {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
-  static const verdeCultivo = Color(0xFF356B4F);
-  static const tierra = Color(0xFFF4EFE4);
-  static const doradoMaiz = Color(0xFFD4A73A);
-  static const textoPrincipal = Color(0xFF26332C);
-  static const textoSecundario = Color(0xFF68736C);
-  static const borde = Color(0xFFD7DED8);
-  static const fondoInput = Color(0xFFF8FAF8);
-  static const verdeSuave = Color(0xFFE8F0EA);
+  ThemeData get theme => Theme.of(context);
+  ColorScheme get colores => theme.colorScheme;
+
+  Color get verdeCultivo => colores.primary;
+  Color get tierra => theme.scaffoldBackgroundColor;
+  Color get doradoMaiz => colores.secondary;
+  Color get textoPrincipal => colores.onSurface;
+  Color get textoSecundario => colores.onSurfaceVariant;
+  Color get borde => theme.dividerColor;
+
+  Color get fondoInput => colores.surfaceContainerHighest;
+  Color get verdeSuave => colores.primaryContainer;
+
+  Color get offlineSuave => theme.brightness == Brightness.dark
+      ? const Color(0xFF3A3020)
+      : const Color(0xFFF5EBD7);
 
   int indiceSeleccionado = 0;
   late final List<_MenuItem> menuPrincipal;
@@ -62,7 +80,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   static const _productores = _MenuItem(
     titulo: 'Productores',
-    icono: Icons.agriculture_outlined,
+    icono: Icons.account_box_outlined,
   );
 
   static const _tecnicos = _MenuItem(
@@ -70,7 +88,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     icono: Icons.theater_comedy,
   );
 
-  static const _organizacion= _MenuItem(
+  static const _organizacion = _MenuItem(
     titulo: 'Organizacion',
     icono: Icons.build_circle,
   );
@@ -82,10 +100,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   static const _sociocultural = _MenuItem(
     titulo: 'Sociocultural',
-    icono: Icons.people_outline,
+    icono: Icons.theater_comedy,
   );
 
-  static const _fenotipico = _MenuItem(
+  static const _fenotipico= _MenuItem(
     titulo: 'Fenotipico',
     icono: Icons.biotech_outlined,
   );
@@ -100,9 +118,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
     icono: Icons.energy_savings_leaf_outlined,
   );
 
+  static const _crearParcela = _MenuItem(
+    titulo: 'Crear parcela',
+    icono: Icons.agriculture_outlined,
+  );
+
   static const _registrarDatos = _MenuItem(
-    titulo: 'Registrar Datos',
-    icono: Icons.upload_file_outlined,
+    titulo: 'Registrar datos',
+    icono: Icons.camera_alt,
   );
 
   static const _catalogos = _MenuItem(
@@ -116,7 +139,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   );
 
   static const _paraComunidades = _MenuItem(
-    titulo: 'Para Comunidades',
+    titulo: 'Para comunidades',
     icono: Icons.contact_page_outlined,
   );
 
@@ -130,58 +153,92 @@ class _DashboardScreenState extends State<DashboardScreen> {
     icono: Icons.info_outline,
   );
 
+  static const _Monitor = _MenuItem(
+    titulo: 'Monitor de Caña',
+    icono: Icons.monitor,
+  );
+
+  static const _consentimiento = _MenuItem(
+    titulo: 'Consentimiento',
+    icono: Icons.check,
+  );
+
+  //   static const _germoplasma = _MenuItem(
+  //   titulo: 'Germoplasma',
+  //   icono: Icons.create_rounded,
+  // );
+
+  // static const _caracterizacion= _MenuItem(
+  //   titulo: 'Caracterizacion',
+  //   icono: Icons.format_align_center,
+  // );
+
   static const _menuVisualizador = [
     _inicio,
     _mapa,
-    _perfil,
     _paraComunidades,
+    _perfil,
     _infoTecnica,
+  ];
+
+  static const _menuInvitado = [
+    _inicio,
+    _mapa,
+    //_paraComunidades,
+    //_infoTecnica
   ];
 
   static const _menuInvestigador = [
     _inicio,
     _productores,
     _tecnicos,
-    _comunidades,
+    _organizacion,
+    //_comunidades,
     _sociocultural,
-    _fenotipico,
+    //_fenotipico,
     _mapa,
-    _agronomico,
-    _ambiental,
+    //_consentimiento,
+    //_agronomico,
+    //_ambiental,
     _perfil,
-    _paraComunidades,
-    _infoTecnica,
+    //_paraComunidades,
+    //_infoTecnica,
   ];
 
-    static const _menuTecnico = [
+  static const _menuTecnico = [
     _inicio,
+    _mapa,
+    _crearParcela,
+    _registrarDatos,
     _productores,
     _comunidades,
-    _sociocultural,
+    //_germoplasma,
+    //_sociocultural,
     _fenotipico,
-    _mapa,
-    _agronomico,
-    _ambiental,
+    //_caracterizacion,
+    //_agronomico,
+    //_ambiental,
     _perfil,
-    _paraComunidades,
-    _infoTecnica,
+    //_paraComunidades,
+    //_infoTecnica,
   ];
 
   static const _menuProductor = [
     _inicio,
     _mapa,
-    _perfil,
+    _crearParcela,
     _registrarDatos,
-    _paraComunidades,
-    _infoTecnica,
+    _perfil,
+    //_paraComunidades,
+    //_infoTecnica,
   ];
 
   static const _menuConsultor = [
     _inicio,
     _mapa,
     _perfil,
-    _paraComunidadesConsultor,
-    _infoTecnica,
+    //_paraComunidadesConsultor,
+    //_infoTecnica,
   ];
 
   static const _menuAdministrador = [
@@ -189,14 +246,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _productores,
     _tecnicos,
     _organizacion,
-    _comunidades,
+    _mapa,
+    //_consentimiento,
+    //_Monitor,
+    //_comunidades,
     _sociocultural,
-    _fenotipico,
-    _catalogos,
+    //_fenotipico,
+    //_catalogos,
     _usuarios,
     _perfil,
-    _paraComunidadesConsultor,
-    _infoTecnica,
+    //_paraComunidadesConsultor,
+    //_infoTecnica,
   ];
 
   @override
@@ -225,34 +285,50 @@ class _DashboardScreenState extends State<DashboardScreen> {
       case 'administrador':
         return _menuAdministrador;
 
+      case 'invitado':
+        return _menuInvitado;
+
       default:
         return const [_inicio, _perfil];
     }
   }
 
-  String get tituloModo {
-    switch (widget.modoAcceso) {
-      case ModoAcceso.online:
-        return 'Modo online';
+  String get rolFormateado {
+    switch (widget.rol.trim().toLowerCase()) {
+      case 'visualizador':
+        return 'Visualizador';
 
-      case ModoAcceso.offlineSinToken:
-        return 'Modo offline';
-    }
-  }
+      case 'administrador':
+        return 'Administrador';
 
-  String get descripcionModo {
-    switch (widget.modoAcceso) {
-      case ModoAcceso.online:
-        return 'Conectado al servidor';
+      case 'tecnico_campo':
+      case 'tecnico':
+        return 'Técnico de campo';
 
-      case ModoAcceso.offlineSinToken:
-        return 'Sin conexion al servidor';
+      case 'productor':
+        return 'Productor';
+
+      default:
+        return widget.rol
+            .trim()
+            .replaceAll('_', ' ')
+            .split(' ')
+            .map(
+              (palabra) => palabra.isEmpty
+                  ? ''
+                  : '${palabra[0].toUpperCase()}${palabra.substring(1)}',
+            )
+            .join(' ');
     }
   }
 
   bool get estaOnline => widget.modoAcceso == ModoAcceso.online;
 
-  void cerrarSesion() {
+  Future<void> cerrarSesion() async {
+    await ConnectivityService.instance.detener();
+
+    if (!mounted) return;
+
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(builder: (context) => const LoginScreen()),
@@ -307,191 +383,194 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Widget construirSidebar() {
     return Container(
-      color: Colors.white,
+      color: colores.surface,
       child: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 24, 20, 18),
-              child: Row(
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
+        child: Scrollbar(
+          child: SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 24, 12, 18),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 44,
+                        height: 44,
+                        child: Image.asset(
+                          'lib/assets/Icono_maiz.png',
+                          fit: BoxFit.contain,
+                        ),
+                      ),
+
+                      const SizedBox(width: 12),
+
+                      Expanded(
+                        child: Text(
+                          'Agromaíz',
+                          style: GoogleFonts.dmSerifDisplay(
+                            fontSize: 30,
+                            color: doradoMaiz,
+                          ),
+                        ),
+                      ),
+
+                      IconButton(
+                        tooltip: 'Cerrar menú',
+                        onPressed: () {
+                          Navigator.of(context).pop();
+                        },
+                        icon: Icon(
+                          Icons.close,
+                          color: textoSecundario,
+                          size: 24,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  child: Divider(color: borde, height: 1),
+                ),
+
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: verdeCultivo,
-                      borderRadius: BorderRadius.circular(13),
+                      color: fondoInput,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: borde),
                     ),
-                    child: const Icon(
-                      Icons.eco_outlined,
-                      color: Colors.white,
-                      size: 24,
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            color: verdeSuave,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.account_circle_outlined,
+                            color: verdeCultivo,
+                            size: 25,
+                          ),
+                        ),
+
+                        const SizedBox(width: 11),
+
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Rol',
+                                style: GoogleFonts.spaceMono(
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.bold,
+                                  color: textoSecundario,
+                                ),
+                              ),
+
+                              const SizedBox(height: 4),
+
+                              Text(
+                                rolFormateado,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.spaceMono(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: textoPrincipal,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Text(
-                    'Agromaíz',
-                    style: GoogleFonts.dmSerifDisplay(
-                      fontSize: 30,
-                      color: doradoMaiz,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 18),
-              child: Divider(color: borde, height: 1),
-            ),
-
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: fondoInput,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: borde),
                 ),
-                child: Row(
+
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  child: Divider(color: borde, height: 1),
+                ),
+
+                const SizedBox(height: 8),
+
+                Column(
                   children: [
-                    Container(
-                      width: 42,
-                      height: 42,
-                      decoration: const BoxDecoration(
-                        color: verdeSuave,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.account_circle_outlined,
-                        color: verdeCultivo,
-                        size: 25,
-                      ),
-                    ),
-                    const SizedBox(width: 11),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Rol',
-                            style: GoogleFonts.spaceMono(
-                              fontSize: 9,
-                              fontWeight: FontWeight.bold,
-                              color: textoSecundario,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            widget.rol,
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.spaceMono(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              color: textoPrincipal,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                    for (int index = 0; index < menuPrincipal.length; index++)
+                      construirItemMenu(menuPrincipal[index], index),
                   ],
                 ),
-              ),
-            ),
 
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 18),
-              child: Divider(color: borde, height: 1),
-            ),
+                const SizedBox(height: 8),
 
-            const SizedBox(height: 8),
-
-            Expanded(
-              child: ListView.builder(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                itemCount: menuPrincipal.length,
-                itemBuilder: (context, index) {
-                  return construirItemMenu(menuPrincipal[index], index);
-                },
-              ),
-            ),
-
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 18),
-              child: Divider(color: borde, height: 1),
-            ),
-
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-              child: Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: estaOnline ? verdeSuave : const Color(0xFFF5EBD7),
-                  borderRadius: BorderRadius.circular(12),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  child: Divider(color: borde, height: 1),
                 ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        color: estaOnline ? verdeCultivo : doradoMaiz,
-                        shape: BoxShape.circle,
+
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                  child: ListTile(
+                    onTap: cerrarSesion,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    leading: Icon(
+                      Icons.logout_outlined,
+                      color: textoSecundario,
+                      size: 21,
+                    ),
+                    title: Text(
+                      'Cerrar sesión',
+                      style: GoogleFonts.spaceMono(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: textoPrincipal,
                       ),
                     ),
-                    const SizedBox(width: 9),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            tituloModo,
-                            style: GoogleFonts.spaceMono(
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                              color: textoPrincipal,
-                            ),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            descripcionModo,
-                            style: GoogleFonts.spaceMono(
-                              fontSize: 8,
-                              color: textoSecundario,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-              child: ListTile(
-                onTap: cerrarSesion,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                leading: const Icon(
-                  Icons.logout_outlined,
-                  color: textoSecundario,
-                  size: 21,
-                ),
-                title: Text(
-                  'Cerrar sesion',
-                  style: GoogleFonts.spaceMono(
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                    color: textoPrincipal,
                   ),
                 ),
-              ),
+
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+                  child: ListTile(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    leading: Icon(
+                      ThemeController.of(context).modoOscuro
+                          ? Icons.light_mode_outlined
+                          : Icons.dark_mode_outlined,
+                      color: textoSecundario,
+                    ),
+                    title: Text(
+                      ThemeController.of(context).modoOscuro
+                          ? 'Modo claro'
+                          : 'Modo oscuro',
+                      style: GoogleFonts.spaceMono(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: textoPrincipal,
+                      ),
+                    ),
+                    onTap: () {
+                      ThemeController.of(context).alternarTema();
+                    },
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -513,32 +592,68 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
       case 'Tecnicos':
         contenido = TecnicosScreen(rolUsuario: widget.rol);
-
-      case 'Organizacion':
-        contenido = OrganizacionScreen();
         break;
 
-      case 'Registrar Datos':
+      case 'Organizacion':
+        contenido = OrganizacionScreen(
+          rolUsuario: widget.rol,
+          usuarioId: widget.usuario.syncId,
+        );
+        break;
+
+      case 'Crear parcela':
+        contenido = CrearParcelaScreen(rol: widget.rol, usuarioId: widget.usuario.syncId);
+      break;
+
+      case 'Registrar datos':
         contenido = DatosScreen(usuario: widget.usuario);
         break;
 
       case 'Mapa':
-        contenido = MapaScreen(rol: widget.rol,);
+        contenido = MapaScreen(
+          rol: widget.rol,
+          usuarioId: widget.usuario.syncId,
+        );
         break;
 
       case 'Usuarios':
         contenido = UsuariosScreen(rol: widget.rol);
         break;
 
+      case 'Mi perfil':
+        contenido = MiPerfilScreen();
+        break;
+
+      case 'Comunidades':
+        contenido = ComunidadesScreen(usuario: widget.usuario);
+        break;
+
+      case 'Consentimiento':
+        contenido = ConsentimientoScreen();
+        break;
+
+      case 'Fenotipico':
+        contenido = FenotipicoMenuScreen(usuario: widget.usuario);
+        break;
+
+       case 'Sociocultural':
+         contenido = SocioculturalScreen();
+       break;
+
       default:
         contenido = Scaffold(
-          backgroundColor: Colors.white,
-          body: SafeArea(child: Center(
-            child: Text('Contenido de $titulo'),
-          )),
+          backgroundColor: colores.surface,
+          body: SafeArea(child: Center(child: Text('Contenido de $titulo'))),
         );
-        
         break;
+    }
+
+    final esMapa = titulo == 'Mapa';
+    final esHorizontal =
+        MediaQuery.of(context).orientation == Orientation.landscape;
+
+    if (esMapa && esHorizontal) {
+      return contenido;
     }
 
     return SafeArea(
@@ -547,8 +662,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
           Container(
             width: double.infinity,
             padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
-            decoration: const BoxDecoration(
-              color: Colors.white,
+            decoration: BoxDecoration(
+              color: colores.surface,
               border: Border(bottom: BorderSide(color: borde)),
             ),
             child: Row(
@@ -564,25 +679,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       onPressed: () {
                         Scaffold.of(context).openDrawer();
                       },
-                      icon: const Icon(Icons.menu, color: textoPrincipal),
+                      icon: Icon(Icons.menu, color: textoPrincipal),
                     );
                   },
-                ),
-
-                const SizedBox(width: 10),
-
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: verdeSuave,
-                    borderRadius: BorderRadius.circular(11),
-                  ),
-                  child: Icon(
-                    menuPrincipal[indiceSeleccionado].icono,
-                    color: verdeCultivo,
-                    size: 21,
-                  ),
                 ),
 
                 const SizedBox(width: 11),
@@ -620,31 +719,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     horizontal: 9,
                     vertical: 7,
                   ),
-                  decoration: BoxDecoration(
-                    color: estaOnline ? verdeSuave : const Color(0xFFF5EBD7),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 7,
-                        height: 7,
-                        decoration: BoxDecoration(
-                          color: estaOnline ? verdeCultivo : doradoMaiz,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        estaOnline ? 'Online' : 'Offline',
-                        style: GoogleFonts.spaceMono(
-                          fontSize: 8,
-                          fontWeight: FontWeight.bold,
-                          color: textoPrincipal,
-                        ),
-                      ),
-                    ],
                   ),
                 ),
               ],
@@ -664,7 +740,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return Scaffold(
       backgroundColor: tierra,
       drawer: Drawer(
-        backgroundColor: Colors.white,
+        backgroundColor: colores.surface,
         width: 310,
         child: construirSidebar(),
       ),

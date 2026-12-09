@@ -15,8 +15,7 @@ class PrioridadConexionService {
   static final PrioridadConexionService instance =
       PrioridadConexionService._internal();
 
-  static const MethodChannel _channel =
-      MethodChannel('app/conexion');
+  static const MethodChannel _channel = MethodChannel('app/conexion');
 
   final Connectivity _connectivity = Connectivity();
 
@@ -35,9 +34,7 @@ class PrioridadConexionService {
 
     if (conexiones.contains(ConnectivityResult.mobile)) {
       try {
-        final tipo = await _channel.invokeMethod<String>(
-          'obtenerTipoRedMovil',
-        );
+        final tipo = await _channel.invokeMethod<String>('obtenerTipoRedMovil');
 
         switch (tipo) {
           case '2G':

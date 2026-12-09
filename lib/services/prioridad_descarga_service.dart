@@ -10,8 +10,7 @@ class PrioridadDescargaService {
       PrioridadConexionService.instance;
 
   Future<int?> obtenerLimiteFotoKb() async {
-    final conexion =
-        await _conexionService.obtenerTipoConexion();
+    final conexion = await _conexionService.obtenerTipoConexion();
 
     switch (conexion) {
       case TipoConexion.wifi:
