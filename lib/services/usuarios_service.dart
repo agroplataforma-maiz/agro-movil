@@ -38,26 +38,23 @@ class UsuarioService {
       throw Exception('El rol es obligatorio.');
     }
 
-    final existe = await _usuarioRepo.existeUsername(usernameLimpio);
-
-    if (existe) {
-      throw Exception('El nombre de usuario ya esta registrado.');
-    }
-
     final usuarioTemporal = Usuario(
       syncId: '',
       username: usernameLimpio,
       email: emailLimpio,
-      password: password,
+      password: password.trim(),
       nombreCompleto: nombreLimpio,
       rol: rolLimpio,
       updatedAt: DateTime.now().toIso8601String(),
       sincronizado: false,
     );
+
     print(
       '=============================0listo para enviar=====================================',
     );
+
     final datosServidor = await _apiService.enviarUsuario(usuarioTemporal);
+
     final usuario = Usuario(
       syncId: datosServidor['id'].toString(),
       username: datosServidor['username'].toString(),
@@ -69,11 +66,10 @@ class UsuarioService {
       sincronizado: true,
     );
 
-    return await _usuarioRepo.insertarUsuario(usuario);
+    return await _usuarioRepo.guardarOActualizarUsuario(usuario);
   }
 
   Future<List<Usuario>> obtenerUsuarios() async {
     return await _usuarioRepo.obtenerUsuarios();
   }
-
 }
